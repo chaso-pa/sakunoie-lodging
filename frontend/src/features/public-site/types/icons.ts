@@ -35,7 +35,17 @@ export const featureIconNames = [
   'mountain',
   'restaurant',
   'bread',
-  'cart'
+  'cart',
+  'mail',
+  'login',
+  'logout',
+  'lockOpen',
+  'trash',
+  'pawOff',
+  'userOff',
+  'message',
+  'firstAid',
+  'store'
 ] as const;
 
 export type FeatureIconName = (typeof featureIconNames)[number];

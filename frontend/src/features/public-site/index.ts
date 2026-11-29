@@ -12,6 +12,8 @@ export { KeyFacts } from '@/features/public-site/components/facility/KeyFacts';
 export { RuleCards } from '@/features/public-site/components/facility/RuleCards';
 export { SectionNav } from '@/features/public-site/components/facility/SectionNav';
 export { SpaceCards } from '@/features/public-site/components/facility/SpaceCards';
+export { GuideCards } from '@/features/public-site/components/guide/GuideCards';
+export { GuideFlow } from '@/features/public-site/components/guide/GuideFlow';
 export { AccessRoute } from '@/features/public-site/components/home/AccessRoute';
 export { BookingBand } from '@/features/public-site/components/home/BookingBand';
 export { Highlights } from '@/features/public-site/components/home/Highlights';

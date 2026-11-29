@@ -49,6 +49,24 @@ describe('public page content', () => {
     }
   });
 
+  it('guide: every locale has the same steps, cards and rules in the same order, and no secrets', () => {
+    const shape = (locale: string) => {
+      const { meta } = parsePage('guide', readFileSync(path.join(root, 'content', locale, 'guide.md'), 'utf8'));
+      return {
+        flow: meta.flow.steps.map((s) => [s.icon, s.items.length, Boolean(s.time), Boolean(s.note)]),
+        howTo: meta.howTo.items.map((c) => [c.icon, c.lines.length]),
+        rules: meta.rules.items.map((r) => r.icon),
+        help: meta.help.items.map((h) => [h.icon, Boolean(h.homeLink)])
+      };
+    };
+    for (const locale of routing.locales) {
+      expect(shape(locale), locale).toEqual(shape(routing.defaultLocale));
+      // The public guide says where to find the Wi-Fi password and key box code, never the values.
+      const raw = readFileSync(path.join(root, 'content', locale, 'guide.md'), 'utf8');
+      expect(raw, locale).not.toMatch(/(password|パスワード|密码|비밀번호)\s*[:：]\s*\S/i);
+    }
+  });
+
   it('home: photo ids exist and are not hero slides; the facts match the confirmed sources', () => {
     const photoIds = new Set(defaultFacility.photos.map((p) => p.id));
     const heroSlides = ['room', 'shared', 'dining'];
@@ -117,7 +135,7 @@ describe('public page content', () => {
   it('rejects front matter with an unquoted (Date) version', () => {
     expect(() =>
       parsePage(
-        'guide',
+        'terms',
         '---\ntitle: x\ndescription: x\nversion: 2026-11-01\neffectiveDate: "2026-11-01"\nplaceholder: true\n---\n'
       )
     ).toThrow(/front matter/);

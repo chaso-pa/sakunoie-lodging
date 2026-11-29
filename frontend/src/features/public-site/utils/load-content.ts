@@ -122,7 +122,50 @@ export const frontMatterSchemas = {
     /** Summary of `rates.md` (same numbers; a test compares them) for the booking card. */
     booking: z.object({ priceLabel: text, price: text, priceDetail: text, note: text })
   }),
-  guide: baseSchema,
+  /**
+   * Guest guide, "flow + cards": the stay in order (before arrival → arrival → check-out), how to use
+   * things during the stay as icon cards, the house rules and where to get help. Secrets (Wi-Fi password,
+   * key box code) never go here: the guide says where guests find them.
+   */
+  guide: baseSchema.extend({
+    flow: z.object({
+      title: text,
+      steps: z
+        .array(
+          z.object({
+            icon,
+            title: text,
+            /** Short time tag on the step, e.g. "15:00〜". */
+            time: text.optional(),
+            items: z.array(text).min(1),
+            note: text.optional()
+          })
+        )
+        .min(2)
+        .max(6)
+    }),
+    howTo: z.object({
+      title: text,
+      /** Shared spaces and what is off limits, shown above the cards. */
+      intro: text,
+      items: z.array(z.object({ icon, title: text, lines: z.array(text).min(1) })).min(1)
+    }),
+    rules: z.object({ title: text, items: z.array(z.object({ icon, title: text, body: text.optional() })).min(1) }),
+    help: z.object({
+      title: text,
+      items: z
+        .array(
+          z.object({
+            icon,
+            title: text,
+            body: text,
+            /** Label of a link to the home page (nearby spots live there). */
+            homeLink: text.optional()
+          })
+        )
+        .min(1)
+    })
+  }),
   faq: baseSchema.extend({
     categories: z
       .array(
