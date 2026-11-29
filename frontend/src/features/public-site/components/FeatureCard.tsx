@@ -5,6 +5,7 @@ import {
   IconBottle,
   IconBread,
   IconBuildingStore,
+  IconCalendarEvent,
   IconCar,
   IconClockHour3,
   IconCoffee,
@@ -13,6 +14,7 @@ import {
   IconDoor,
   IconFirstAidKit,
   IconHome,
+  IconId,
   IconKey,
   IconLockOpen,
   IconLogin2,
@@ -87,7 +89,9 @@ const icons: Record<FeatureIconName, typeof IconHome> = {
   userOff: IconUserOff,
   message: IconMessageCircle,
   firstAid: IconFirstAidKit,
-  store: IconBuildingStore
+  store: IconBuildingStore,
+  calendar: IconCalendarEvent,
+  idCard: IconId
 };
 
 /** Line icon for a content icon name (`types/icons.ts`); unknown names fall back to a house. */

@@ -45,7 +45,9 @@ export const featureIconNames = [
   'userOff',
   'message',
   'firstAid',
-  'store'
+  'store',
+  'calendar',
+  'idCard'
 ] as const;
 
 export type FeatureIconName = (typeof featureIconNames)[number];

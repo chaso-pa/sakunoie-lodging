@@ -166,15 +166,22 @@ export const frontMatterSchemas = {
         .min(1)
     })
   }),
+  /**
+   * FAQ by category. `id` is the anchor of the category (the in-page nav links to it) and must be the
+   * same in every locale; answers are Markdown. `contact` is the "still not answered" card at the end.
+   */
   faq: baseSchema.extend({
     categories: z
       .array(
         z.object({
-          title: z.string().min(1),
-          items: z.array(z.object({ q: z.string().min(1), a: z.string().min(1) })).min(1)
+          id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+          icon,
+          title: text,
+          items: z.array(z.object({ q: text, a: text })).min(1)
         })
       )
-      .min(1)
+      .min(1),
+    contact: z.object({ title: text, body: text })
   }),
   rates: baseSchema.extend({
     disclaimer: z.string().min(1),

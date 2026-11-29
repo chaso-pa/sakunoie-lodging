@@ -67,6 +67,16 @@ describe('public page content', () => {
     }
   });
 
+  it('faq: every locale has the same category ids, icons and question counts', () => {
+    const shape = (locale: string) =>
+      parsePage('faq', readFileSync(path.join(root, 'content', locale, 'faq.md'), 'utf8')).meta.categories.map((c) => [
+        c.id,
+        c.icon,
+        c.items.length
+      ]);
+    for (const locale of routing.locales) expect(shape(locale), locale).toEqual(shape(routing.defaultLocale));
+  });
+
   it('home: photo ids exist and are not hero slides; the facts match the confirmed sources', () => {
     const photoIds = new Set(defaultFacility.photos.map((p) => p.id));
     const heroSlides = ['room', 'shared', 'dining'];

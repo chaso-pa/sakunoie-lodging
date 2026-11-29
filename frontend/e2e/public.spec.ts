@@ -72,6 +72,35 @@ test.describe('public site', () => {
     expect(unexpectedErrors(watch.consoleErrors)).toEqual([]);
   });
 
+  test('FAQ: category jump links, FAQPage JSON-LD matching the page, zero CSP violations', async ({
+    page,
+    context
+  }) => {
+    const watch = await watchPage(context, page);
+    await page.goto('/ja/faq');
+    const { data } = matter(readFileSync('content/ja/faq.md', 'utf8'));
+    const categories = data.categories as { id: string; title: string; items: { q: string }[] }[];
+
+    const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent()) ?? '{}');
+    expect(jsonLd['@type']).toBe('FAQPage');
+    expect(jsonLd.mainEntity.map((e: { name: string }) => e.name)).toEqual(
+      categories.flatMap((c) => c.items.map((i) => i.q))
+    );
+
+    const nav = page.getByRole('navigation', { name: 'このページの内容' });
+    await expect(nav.getByRole('link')).toHaveCount(categories.length);
+    await waitForHydrated(page, 'nav[aria-label="このページの内容"] a');
+    const last = categories[categories.length - 1];
+    await nav.getByRole('link', { name: last.title }).click();
+    await expect(page).toHaveURL(new RegExp(`#${last.id}$`));
+    await expect(page.getByRole('heading', { name: last.title, level: 2 })).toBeInViewport();
+
+    await page.getByRole('button', { name: last.items[0].q }).click();
+    await expect(page.getByRole('region', { name: last.items[0].q })).toBeVisible();
+    await expect.poll(() => watch.cspViolations).toEqual([]);
+    expect(unexpectedErrors(watch.consoleErrors)).toEqual([]);
+  });
+
   test('frame-src for Airbnb only on the home pages, never on registration, other pages or admin', async ({ page }) => {
     for (const locale of LOCALES) {
       const csp = (await page.goto(`/${locale}`))?.headers()['content-security-policy'] ?? '';
