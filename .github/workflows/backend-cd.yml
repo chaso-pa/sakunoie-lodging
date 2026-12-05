@@ -1,0 +1,48 @@
+# Release image of the API (server + admin-grant) for the arm64 host, pushed on every vX.Y.Z tag.
+# Migrations are not in the image: run `npm run db:migrate:deploy` (backend/) before rolling it out.
+name: Backend Build & Push
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: dockerhub.chaso-pa.com
+  IMAGE: dockerhub.chaso-pa.com/sakunoie-lodging/backend
+
+jobs:
+  build-and-push:
+    name: Build arm64 & push to Zot
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Go cross-compiles in the builder stage; QEMU is only needed for the arm64 runtime stage.
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.ref_name }}
+          cache-from: type=gha,scope=backend-arm64
+          cache-to: type=gha,mode=max,scope=backend-arm64

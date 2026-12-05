@@ -1,0 +1,29 @@
+# A merged PR into master gets the next patch tag (vX.Y.Z); the tag starts backend-cd and frontend-cd.
+# The tag is pushed with a personal access token: tags pushed with GITHUB_TOKEN do not trigger workflows.
+name: Bump Tag
+
+on:
+  pull_request:
+    branches:
+      - master
+    types:
+      - closed
+
+permissions:
+  contents: read
+
+jobs:
+  bump-tag:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Bump version and push tag
+        uses: anothrNick/github-tag-action@1
+        env:
+          GITHUB_TOKEN: ${{ secrets.ACCESS_GITHUB_TOKEN }}
+          DEFAULT_BUMP: patch
+          WITH_V: true
