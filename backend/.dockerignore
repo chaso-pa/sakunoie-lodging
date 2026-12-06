@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+node_modules
+.omc
+api/openapi.yaml.tmp
+*.md
+compose.test.yaml
+docker

@@ -1,0 +1,74 @@
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: mantine.rem(12px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @include mantine.larger-than(mantine.$mantine-breakpoint-sm) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: mantine.rem(16px);
+  }
+
+  @include mantine.larger-than(mantine.$mantine-breakpoint-lg) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: mantine.rem(10px);
+  padding: mantine.rem(16px);
+  background: var(--sakunoie-surface);
+  border: 1px solid var(--sakunoie-border);
+  border-radius: mantine.rem(14px);
+
+  @include mantine.larger-than(mantine.$mantine-breakpoint-sm) {
+    padding: mantine.rem(20px);
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: mantine.rem(12px);
+}
+
+.icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: mantine.rem(40px);
+  height: mantine.rem(40px);
+  color: var(--sakunoie-forest);
+  background: var(--mantine-color-forest-0);
+  border-radius: mantine.rem(10px);
+}
+
+.title {
+  margin: 0;
+  font-size: mantine.rem(16px);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: mantine.rem(4px);
+  margin: 0;
+  padding-left: 1.1em;
+  font-size: mantine.rem(14px);
+  line-height: 1.65;
+
+  li::marker {
+    color: var(--mantine-color-forest-4);
+  }
+}
+
+.footer {
+  margin-top: auto;
+}

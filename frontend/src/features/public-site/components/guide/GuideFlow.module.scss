@@ -1,0 +1,154 @@
+/* Mobile: a vertical rail. ≥ md: the steps side by side with the rail running across their nodes. */
+.flow {
+  display: grid;
+  margin: 0;
+  padding: mantine.rem(20px);
+  list-style: none;
+  background: var(--sakunoie-surface);
+  border: 1px solid var(--sakunoie-border);
+  border-radius: mantine.rem(16px);
+
+  @include mantine.larger-than(mantine.$mantine-breakpoint-md) {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    column-gap: mantine.rem(20px);
+    padding: mantine.rem(28px);
+  }
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: mantine.rem(40px) minmax(0, 1fr);
+  column-gap: mantine.rem(14px);
+  padding-bottom: mantine.rem(20px);
+
+  &[data-last] {
+    padding-bottom: 0;
+  }
+
+  /* Rail from this node to the next one. */
+  &:not([data-last])::before {
+    content: '';
+    position: absolute;
+    top: mantine.rem(40px);
+    bottom: 0;
+    left: mantine.rem(19px);
+    width: 2px;
+    background: var(--mantine-color-forest-2);
+  }
+
+  @include mantine.larger-than(mantine.$mantine-breakpoint-md) {
+    /* Rows stay at their content height, so every node sits on the same line. */
+    align-content: start;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: mantine.rem(14px);
+    padding-bottom: 0;
+
+    &:not([data-last])::before {
+      top: mantine.rem(19px);
+      right: mantine.rem(-20px);
+      bottom: auto;
+      left: mantine.rem(40px);
+      width: auto;
+      height: 2px;
+    }
+  }
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: mantine.rem(4px);
+
+  @include mantine.larger-than(mantine.$mantine-breakpoint-md) {
+    flex-direction: row;
+    gap: mantine.rem(10px);
+  }
+}
+
+.node {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: mantine.rem(40px);
+  height: mantine.rem(40px);
+  color: #fff;
+  background: var(--sakunoie-forest);
+  border-radius: 50%;
+}
+
+.number {
+  display: none;
+  font-size: mantine.rem(13px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--sakunoie-forest);
+
+  @include mantine.larger-than(mantine.$mantine-breakpoint-md) {
+    position: relative;
+    z-index: 1;
+    display: inline;
+    padding: 0 mantine.rem(8px);
+    background: var(--sakunoie-surface);
+  }
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: mantine.rem(6px);
+  min-width: 0;
+  padding-top: mantine.rem(6px);
+
+  @include mantine.larger-than(mantine.$mantine-breakpoint-md) {
+    padding-top: 0;
+  }
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: mantine.rem(4px) mantine.rem(8px);
+  margin: 0;
+  font-size: mantine.rem(17px);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.time {
+  display: inline-flex;
+  align-items: center;
+  padding: mantine.rem(1px) mantine.rem(8px);
+  font-size: mantine.rem(13px);
+  font-weight: 700;
+  color: var(--mantine-color-terracotta-8);
+  background: var(--mantine-color-terracotta-0);
+  border-radius: mantine.rem(999px);
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: mantine.rem(4px);
+  margin: 0;
+  padding-left: 1.1em;
+  font-size: mantine.rem(15px);
+  line-height: 1.65;
+
+  li::marker {
+    color: var(--mantine-color-forest-4);
+  }
+}
+
+.note {
+  margin: 0;
+  font-size: mantine.rem(13px);
+  line-height: 1.6;
+  color: var(--mantine-color-dimmed);
+}
