@@ -56,6 +56,8 @@ export function AirbnbEmbed({ listingId, listingUrl, labels }: Props) {
             title={labels.frameTitle}
             loading='lazy'
             referrerPolicy='strict-origin-when-cross-origin'
+            // Not scrollable: the frame follows the widget's height messages instead (owner decision 2026-12-13).
+            scrolling='no'
             // The widget runs its own scripts and opens Airbnb in a new tab; it never sees our origin.
             sandbox='allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox'
             className={classes.iframe}

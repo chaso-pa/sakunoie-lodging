@@ -126,6 +126,7 @@ test.describe('public site', () => {
     const frame = section.locator('iframe');
     await expect(frame).toHaveAttribute('title', '佐久の家の Airbnb 掲載ページ（写真・レビュー）');
     await expect(frame).toHaveAttribute('loading', 'lazy');
+    await expect(frame).toHaveAttribute('scrolling', 'no');
     await expect(frame).toHaveAttribute(
       'src',
       /^https:\/\/www\.airbnb\.jp\/embeddable\/home\?externalPageUrl=[^&]+&hide-price=true&id=1668838036170160414#/
