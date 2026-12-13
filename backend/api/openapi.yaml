@@ -807,7 +807,7 @@ components:
           pattern: ^[A-Za-z0-9 ]{6,20}$
           type: string
         phone:
-          description: Phone; required for the representative
+          description: Phone; optional
           maxLength: 50
           type: string
       required:

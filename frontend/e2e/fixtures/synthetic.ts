@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 export const FACILITY_CODE = 'saku-no-ie';
 // Must equal backend/internal/services/policy_versions.json (the API rejects other versions).
 export const TERMS_VERSION = '2026-10-01';
-export const PRIVACY_VERSION = '2026-11-12';
+export const PRIVACY_VERSION = '2026-12-15';
 export const SYNTHETIC_PASSPORT = 'TESTPP1234';
 
 export const uid8 = () => randomUUID().replace(/-/g, '').slice(0, 8);

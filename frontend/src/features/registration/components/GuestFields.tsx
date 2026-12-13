@@ -27,13 +27,7 @@ export function GuestFields({ form, path, guest, isRepresentative = false }: Gue
       <TextInput label={t('guest.fullName')} withAsterisk autoComplete='off' {...input('fullName')} />
       <TextInput label={<OptionalLabel label={t('guest.nameKana')} />} autoComplete='off' {...input('nameKana')} />
       <Textarea label={t('guest.address')} withAsterisk autosize minRows={2} autoComplete='off' {...input('address')} />
-      <TextInput
-        label={isRepresentative ? t('guest.phone') : <OptionalLabel label={t('guest.phone')} />}
-        withAsterisk={isRepresentative}
-        type='tel'
-        autoComplete='off'
-        {...input('phone')}
-      />
+      <TextInput label={<OptionalLabel label={t('guest.phone')} />} type='tel' autoComplete='off' {...input('phone')} />
       <TextInput
         label={isRepresentative ? t('guest.email') : <OptionalLabel label={t('guest.email')} />}
         withAsterisk={isRepresentative}

@@ -75,10 +75,8 @@ export const guestFormSchema = z
 
 export type GuestFormValues = z.input<typeof guestFormSchema>;
 
-/** The representative must also give a phone number and an email address (owner decision 2026-11-22). */
+/** The representative must also give an email address (owner decisions 2026-11-22 and 2026-12-13; phone is optional). */
 export const representativeFormSchema = guestFormSchema.superRefine((guest, ctx) => {
-  if (guest.phone.trim() === '')
-    ctx.addIssue({ code: 'custom', path: ['phone'], message: 'required' satisfies ValidationKey });
   if (guest.email.trim() === '')
     ctx.addIssue({ code: 'custom', path: ['email'], message: 'required' satisfies ValidationKey });
 });

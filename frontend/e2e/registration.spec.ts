@@ -36,15 +36,15 @@ const fillWizard = async (page: Page, request: APIRequestContext, bookingReferen
   await page.getByRole('button', { name: 'Continue' }).click();
 
   // Representative without a Japanese address: client validation requires nationality + passport.
-  // Phone and email are required for the representative (name kana is optional).
+  // Email is required for the representative (phone and name kana are optional).
   await page.locator('#field-representative-fullName').fill('Test Rep');
   await page.locator('#field-representative-address').fill('1 Test Street, Testland');
   await page.getByRole('radio', { name: 'No' }).check();
   await page.getByRole('button', { name: 'Continue' }).click();
   const summary = page.getByRole('alert').filter({ hasText: 'Please review your entries' });
   await expect(summary).toBeVisible();
-  for (const field of ['Phone', 'Email']) await expect(summary).toContainText(field);
-  await expect(summary).not.toContainText('Name in katakana');
+  await expect(summary).toContainText('Email');
+  for (const field of ['Phone', 'Name in katakana']) await expect(summary).not.toContainText(field);
   await expect(page.locator('#field-representative-passportNumber')).toBeVisible();
   await page.locator('#field-representative-nameKana').fill('テスト レップ');
   await page.locator('#field-representative-phone').fill('000-0000-1234');
