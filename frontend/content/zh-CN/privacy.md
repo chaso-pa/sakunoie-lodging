@@ -54,7 +54,7 @@ placeholder: false
 ### 2.5 Cookie 与浏览器存储
 
 - 本设施不使用以访问分析或广告为目的的 Cookie、标签或跟踪技术
-- 为记住显示语言，可能会使用 Cookie（`NEXT_LOCALE`）
+- 为记住显示语言，可能会使用 Cookie
 - 邀请链接和编辑链接的值仅临时保存在打开链接的浏览器标签页（sessionStorage）中，关闭标签页后即消失
 - Cloudflare 可能会为保障通信安全而设置 Cookie
 

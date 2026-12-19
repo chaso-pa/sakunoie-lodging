@@ -54,7 +54,7 @@ The survey is anonymous. We store only the answers, the facility, the survey ver
 ### 2.5 Cookies and browser storage
 
 - We do not use cookies, tags or tracking technologies for analytics or advertising
-- We may use a cookie (`NEXT_LOCALE`) to remember your display language
+- We may use a cookie to remember your display language
 - The values of invitation and edit links are stored only temporarily in the browser tab where you opened the link (sessionStorage) and disappear when you close the tab
 - Cloudflare may set cookies to keep traffic secure
 
