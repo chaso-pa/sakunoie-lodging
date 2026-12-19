@@ -294,6 +294,7 @@ Implementation decisions that refine or deviate from this contract, recorded dur
   - Passport copies: photographed with a smartphone on arrival, kept offline, administrator only, same retention as the register.
   - Retention: register 3 years; no-stay registrations 90 days from planned check-out; audit log as the register; expired edit-link records 90 days; invitations used as the register, unused 90 days after expiry; idempotency 24 h; survey 5 years; backups 30 days. Expired data is deleted **by hand about monthly** (no job yet; documenting the procedure is a follow-up).
   - Hosting: the policy does not say where the servers run (owner decision); it names only Cloudflare (CDN, Tunnel) and Firebase Authentication. Booking source/reference are described as host-recorded at invitation issue; invitation-link records are listed.
+  - Sections 2.2 (records) and 7 (security measures) say **what** is kept and that it is protected, not **how** (no hash/cipher names, key handling or idempotency mechanics; owner decision 2026-12-19). The mechanics stay in this file and the code.
   - The former section 7 (foreign third parties, APPI Art. 28) is **deleted** (owner: no provision to third parties); no organizational/physical measures and no fee statement are written (owner). Note: APPI Art. 32 expects the security measures taken to be made available to the person; the technical measures in section 7 are what is published.
 
 ### Open items before production

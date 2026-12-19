@@ -34,13 +34,12 @@ Under Article 8 of our Terms of Accommodation, the host checks your passport in 
 
 ### 2.2 Records created during the process
 
-- Booking information: the booking channel (such as Airbnb) and booking number that the host records when issuing the invitation link
-- Invitation link: guest registration is possible only through the invitation link the host sends in an Airbnb message. We never store the secret value in the link itself; we store only its hash (SHA-256), the stay dates, the expiry, and when it was used
-- Consent records: the versions of the Terms of Accommodation and this policy you agreed to, when you agreed to each, and when you registered
-- Identity verification records: when the host verified your identity in person on arrival, and which administrator did so
-- Edit link: a link for adding companions or correcting details after registration. We never store the secret value in the link itself; we store only its hash (SHA-256), its expiry, and when it was last used
-- Operation records (audit log): the type of operation (registration, correction, export, etc.), its time, the type of actor, and the names of the changed fields. We do not record the values (names, passport numbers, etc.)
-- Duplicate-submission prevention: to avoid creating the same registration twice, we keep a hash of each submission's identifier and the identifier of the created registration for 24 hours, then delete them
+- Booking information: the booking channel (such as Airbnb) and booking number (recorded by the host)
+- Invitation and edit links: the stay dates, expiry and time of use of the links used for registration and for adding companions or correcting details afterwards (the links themselves are not stored)
+- Consent records: the versions of the Terms of Accommodation and this policy you agreed to, when you agreed, and when you registered
+- Identity verification records: when the host verified your identity on arrival, and who did so
+- Operation records: the type and time of operations such as registration and correction, and which fields were changed (not their contents)
+- A temporary record to prevent duplicate submissions (deleted after 24 hours)
 
 ### 2.3 Post-stay survey
 
@@ -106,12 +105,12 @@ Bookings and payments are made on Airbnb. Personal information about bookings an
 
 ## 7. Security measures
 
-- All traffic is encrypted (TLS)
-- Passport numbers are encrypted by the application (AES-256-GCM) before storage, and the encryption keys are managed separately from the database. The admin console and CSV export show only the last 4 digits
-- Addresses, phone numbers and email addresses are masked in the admin console, and revealing them is recorded
-- Only signed-in administrators who have been granted access to a facility can use the admin console
-- For invitation and edit links, only a hash of the secret value is stored, and the links expire
-- Logs contain no personal information, and access is rate-limited to prevent misuse
+- All traffic is encrypted
+- Passport numbers are stored encrypted, and only part of the number is shown in the admin console and elsewhere
+- Addresses, phone numbers and email addresses are masked in the admin console
+- Only authorized administrators can use the admin console
+- Invitation and edit links expire
+- We take measures to prevent misuse, such as keeping personal information out of logs
 
 ## 8. Requests for disclosure, etc.
 
