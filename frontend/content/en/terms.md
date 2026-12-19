@@ -216,5 +216,5 @@ Supplementary provision: These terms take effect on October 1, 2026 (Reiwa 8).
 ---
 
 Saku no Ie (host-occupied simple lodging, 家主居住型 簡易宿所)\
-Address: 1412-1 Yasuhara, Saku, Nagano, Japan (長野県佐久市安原1412-1)\
+Address: Yasuhara, Saku, Nagano, Japan (長野県佐久市安原)\
 License under the Inns and Hotels Act: Nagano Prefecture Saku Health Center Directive 07 Sa-Ho No. 11-68 (長野県佐久保健所指令07佐保第11-68号)

@@ -80,12 +80,12 @@ describe('representative contact (2026-11-22)', () => {
     expect(guestErrors(japanGuest({ nameKana: '' }))).toEqual({});
   });
 
-  it('requires phone and email for the representative only', () => {
+  it('requires email for the representative only', () => {
     const errors = validateWizard(
       validWizard({ representative: japanGuest({ phone: '', email: ' ' }), companions: [japanGuest()] }),
       4
     );
-    expect(errors).toEqual({ 'representative.phone': 'required', 'representative.email': 'required' });
+    expect(errors).toEqual({ 'representative.email': 'required' });
   });
 });
 

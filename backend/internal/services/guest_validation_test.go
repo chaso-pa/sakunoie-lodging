@@ -45,8 +45,8 @@ func TestGuestEdits(t *testing.T) {
 	}
 }
 
-// Owner decision 2026-11-22: phone and email for the representative only;
-// name_kana stays optional.
+// Owner decisions 2026-11-22 and 2026-12-13: email for the representative
+// only; phone and name_kana stay optional.
 func TestValidateGuestRepresentativeContact(t *testing.T) {
 	s := func(v string) *string { return &v }
 	locs := func(g guestFields) []string {
@@ -64,11 +64,11 @@ func TestValidateGuestRepresentativeContact(t *testing.T) {
 	rep := base
 	rep.IsRepresentative = true
 	rep.Phone = s(" ")
-	if got := locs(rep); len(got) != 2 || got[0] != "g.phone" || got[1] != "g.email" {
+	if got := locs(rep); len(got) != 1 || got[0] != "g.email" {
 		t.Fatalf("representative without contact: %v", got)
 	}
-	rep.Phone, rep.Email = s("000-0000-0001"), s("rep@example.test")
+	rep.Phone, rep.Email = nil, s("rep@example.test")
 	if got := locs(rep); len(got) != 0 {
-		t.Fatalf("representative with contact: %v", got)
+		t.Fatalf("representative with email only: %v", got)
 	}
 }

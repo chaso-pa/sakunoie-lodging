@@ -8,7 +8,7 @@ type GuestInput struct {
 	FullName         string  `json:"full_name" minLength:"1" maxLength:"255" doc:"Full name"`
 	NameKana         *string `json:"name_kana,omitempty" maxLength:"255" doc:"Name in katakana (optional)"`
 	Address          string  `json:"address" minLength:"1" maxLength:"2000" doc:"Address"`
-	Phone            *string `json:"phone,omitempty" maxLength:"50" doc:"Phone; required for the representative"`
+	Phone            *string `json:"phone,omitempty" maxLength:"50" doc:"Phone; optional"`
 	Email            *string `json:"email,omitempty" maxLength:"255" doc:"Email; required for the representative"`
 	HasJapanAddress  bool    `json:"has_japan_address" doc:"Whether the guest has an address in Japan"`
 	Nationality      *string `json:"nationality,omitempty" maxLength:"100" doc:"Required when has_japan_address is false"`

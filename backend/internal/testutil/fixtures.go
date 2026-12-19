@@ -102,7 +102,7 @@ func CreateBody(facility string, checkIn, checkOut string, planned int, guests .
 		CheckOutDate:      checkOut,
 		PlannedGuestCount: planned,
 		TermsVersion:      "2026-10-01",
-		PrivacyVersion:    "2026-11-12",
+		PrivacyVersion:    "2026-12-15",
 		TermsAccepted:     true,
 		PrivacyAccepted:   true,
 		Guests:            guests,
