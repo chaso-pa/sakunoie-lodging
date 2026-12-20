@@ -122,10 +122,34 @@ model Guest {
   createdAt                DateTime @map("created_at") @db.DateTime(6)
   updatedAt                DateTime @map("updated_at") @db.DateTime(6)
 
-  registration GuestRegistration @relation(fields: [registrationId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_guest_registration")
+  registration         GuestRegistration     @relation(fields: [registrationId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_guest_registration")
+  passportImageUploads PassportImageUpload[]
 
   @@index([registrationId], map: "idx_guest_registration")
   @@map("guests")
+}
+
+// Passport photo uploads through image-post-gateway (docs/image-post-gateway.md §4).
+// One row per upload ticket; completed_at is set when the gateway's signed
+// receipt is verified. storage_path contains the guest's name (PII): never
+// return it from an API or write it to logs.
+model PassportImageUpload {
+  id              BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  publicId        String    @unique(map: "public_id") @map("public_id") @db.Char(36)
+  guestId         BigInt    @map("guest_id") @db.UnsignedBigInt
+  sequence        Int       @db.UnsignedInt
+  storagePath     String    @map("storage_path") @db.VarChar(1024)
+  ticketExpiresAt DateTime  @map("ticket_expires_at") @db.DateTime(6)
+  completedAt     DateTime? @map("completed_at") @db.DateTime(6)
+  byteSize        BigInt?   @map("byte_size") @db.UnsignedBigInt
+  sha256          String?   @db.Char(64)
+  createdAt       DateTime  @map("created_at") @db.DateTime(6)
+  updatedAt       DateTime  @map("updated_at") @db.DateTime(6)
+
+  guest Guest @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_passport_image_guest")
+
+  @@unique([guestId, sequence], map: "uq_passport_image_guest_sequence")
+  @@map("passport_image_uploads")
 }
 
 model RegistrationAccessToken {

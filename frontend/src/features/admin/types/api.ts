@@ -47,6 +47,9 @@ export type AdminGuest = {
   has_japan_address: boolean;
   nationality: string | null;
   passport_last4: string | null;
+  /** Passport photos stored on the NAS through image-post-gateway (not served by the API). */
+  passport_images: number;
+  passport_image_last_uploaded_at: string | null;
 };
 
 export type AdminRegistrationDetail = {

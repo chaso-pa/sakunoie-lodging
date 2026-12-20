@@ -139,12 +139,15 @@ test.describe('registration wizard', () => {
       expect(url).not.toContain(invite.token);
       expect(url).not.toContain('invite=');
     }
-    // The invitation goes only to the invitation check and the create; never to another endpoint.
+    // The invitation goes only to the invitation check and the create; never to another endpoint. The
+    // completion page reads the summary (passport photo section) with the new edit token in the header.
     for (const r of apiRequests) {
       const path = new URL(r.url()).pathname;
       const { authorization } = await r.allHeaders();
       if (path === '/api/v1/invitations/current' || path === '/api/v1/guest-registrations') {
         expect(authorization, path).toBe(`Bearer ${invite.token}`);
+      } else if (path === '/api/v1/guest-registrations/manage') {
+        expect(authorization, path).toBe(`Bearer ${token}`);
       } else {
         expect(authorization, path).toBeUndefined();
       }

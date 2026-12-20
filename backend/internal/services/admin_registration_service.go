@@ -325,6 +325,14 @@ func (s *AdminRegistrationService) detail(tx *gorm.DB, reg *entities.GuestRegist
 		Find(&links).Error; err != nil {
 		return nil, err
 	}
+	ids := make([]uint64, len(guests))
+	for i, g := range guests {
+		ids[i] = g.ID
+	}
+	images, err := completedPassportImages(tx, ids)
+	if err != nil {
+		return nil, err
+	}
 	planned := int(reg.PlannedGuestCount)
 	out := &models.AdminRegistrationDetail{
 		PublicID:           reg.PublicID,
@@ -369,6 +377,8 @@ func (s *AdminRegistrationService) detail(tx *gorm.DB, reg *entities.GuestRegist
 			HasJapanAddress:  g.HasJapanAddress,
 			Nationality:      g.Nationality,
 			PassportLast4:    g.PassportNumberLast4,
+			PassportImages:   images[g.ID].Count,
+			PassportImageAt:  images[g.ID].Last,
 		}
 		if !reveal {
 			ag.Address = utils.MaskAddress(g.Address)

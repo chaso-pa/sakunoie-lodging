@@ -80,16 +80,18 @@ type ListAdminRegistrationsOutput struct {
 // masked unless the request sets reveal=true (which is audited). Passport
 // numbers are never returned (last 4 only).
 type AdminGuest struct {
-	PublicID         string  `json:"public_id"`
-	IsRepresentative bool    `json:"is_representative"`
-	FullName         string  `json:"full_name"`
-	NameKana         *string `json:"name_kana"`
-	Address          string  `json:"address" doc:"Masked unless reveal=true"`
-	Phone            *string `json:"phone" doc:"Masked unless reveal=true"`
-	Email            *string `json:"email" doc:"Masked unless reveal=true"`
-	HasJapanAddress  bool    `json:"has_japan_address"`
-	Nationality      *string `json:"nationality"`
-	PassportLast4    *string `json:"passport_last4" doc:"Last 4 characters only"`
+	PublicID         string     `json:"public_id"`
+	IsRepresentative bool       `json:"is_representative"`
+	FullName         string     `json:"full_name"`
+	NameKana         *string    `json:"name_kana"`
+	Address          string     `json:"address" doc:"Masked unless reveal=true"`
+	Phone            *string    `json:"phone" doc:"Masked unless reveal=true"`
+	Email            *string    `json:"email" doc:"Masked unless reveal=true"`
+	HasJapanAddress  bool       `json:"has_japan_address"`
+	Nationality      *string    `json:"nationality"`
+	PassportLast4    *string    `json:"passport_last4" doc:"Last 4 characters only"`
+	PassportImages   int        `json:"passport_images" doc:"Passport photos stored in the host's storage (the file is not served by this API)"`
+	PassportImageAt  *time.Time `json:"passport_image_last_uploaded_at" doc:"When the latest photo was stored"`
 }
 
 type AdminRegistrationDetail struct {

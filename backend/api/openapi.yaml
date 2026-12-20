@@ -82,6 +82,16 @@ components:
           type:
             - string
             - "null"
+        passport_image_last_uploaded_at:
+          description: When the latest photo was stored
+          format: date-time
+          type:
+            - string
+            - "null"
+        passport_images:
+          description: Passport photos stored in the host's storage (the file is not served by this API)
+          format: int64
+          type: integer
         passport_last4:
           description: Last 4 characters only
           type:
@@ -105,6 +115,8 @@ components:
         - has_japan_address
         - nationality
         - passport_last4
+        - passport_images
+        - passport_image_last_uploaded_at
       type: object
     AdminInvitation:
       additionalProperties: false
@@ -848,6 +860,9 @@ components:
     ManageGuest:
       additionalProperties: false
       properties:
+        can_upload_passport_image:
+          description: Whether a passport photo can be uploaded for this guest (upload available and has_japan_address=false)
+          type: boolean
         editable:
           description: Whether the edit token may correct this guest (companions only)
           type: boolean
@@ -866,6 +881,10 @@ components:
           type:
             - string
             - "null"
+        passport_images:
+          description: Passport photos stored for this guest (completed uploads)
+          format: int64
+          type: integer
         passport_last4:
           description: Last 4 characters only
           type:
@@ -887,6 +906,8 @@ components:
         - has_japan_address
         - passport_last4
         - editable
+        - passport_images
+        - can_upload_passport_image
       type: object
     ManageSummary:
       additionalProperties: false
@@ -922,6 +943,9 @@ components:
           type: array
         is_complete:
           type: boolean
+        passport_image_upload_enabled:
+          description: Whether passport photo upload is available
+          type: boolean
         planned_guest_count:
           format: int64
           type: integer
@@ -950,6 +974,7 @@ components:
         - booking_reference
         - edit_expires_at
         - version
+        - passport_image_upload_enabled
         - guests
       type: object
     PatchManageGuestBody:
@@ -2291,6 +2316,112 @@ paths:
       security:
         - editToken: []
       summary: Correct a companion
+      tags:
+        - Guest manage
+  /api/v1/guest-registrations/manage/guests/{guest_public_id}/passport-images:
+    post:
+      description: Stores one passport photo for a guest without a Japanese address (otherwise 403 field_not_editable) in the host's storage. The body is the image itself (JPEG, PNG or WebP, detected from its bytes; at most 15 MB, 413 beyond). 415 image_unsupported_type, 422 image_invalid when it cannot be read, 409 upload_limit_reached (5 photos per guest, or too many uploads in progress), 503 image_storage_unavailable when storage is temporarily unavailable. The photo is never returned by any endpoint. Does not change the registration version (ETag). 404 when photo upload is not available.
+      operationId: upload-passport-image
+      parameters:
+        - description: Guest public ID from the manage summary
+          in: path
+          name: guest_public_id
+          required: true
+          schema:
+            description: Guest public ID from the manage summary
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManageSummary"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            ETag:
+              schema:
+                type: string
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Conflict
+        "410":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Gone
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Request Entity Too Large
+        "415":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Internal Server Error
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Service Unavailable
+      security:
+        - editToken: []
+      summary: Upload a passport photo
       tags:
         - Guest manage
   /api/v1/invitations/current:

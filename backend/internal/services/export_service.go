@@ -23,6 +23,7 @@ var ExportColumns = []string{
 	"booking_source", "booking_reference", "planned_guest_count", "registered_count",
 	"identity_verified_at", "guest_index", "is_representative", "full_name", "name_kana",
 	"address", "phone", "email", "has_japan_address", "nationality", "passport_last4",
+	"passport_image_count",
 }
 
 // ExportFilter selects one facility and an optional inclusive check-in range.
@@ -65,6 +66,7 @@ func (s *AdminRegistrationService) Export(ctx context.Context, scope AdminScope,
 			return err
 		}
 		byReg := map[uint64][]entities.Guest{}
+		images := map[uint64]passportImageStat{}
 		if len(regs) > 0 {
 			ids := make([]uint64, len(regs))
 			for i := range regs {
@@ -75,9 +77,16 @@ func (s *AdminRegistrationService) Export(ctx context.Context, scope AdminScope,
 				Order("registration_id, is_representative DESC, id ASC").Find(&guests).Error; err != nil {
 				return err
 			}
-			for _, g := range guests {
+			guestIDs := make([]uint64, len(guests))
+			for i, g := range guests {
 				byReg[g.RegistrationID] = append(byReg[g.RegistrationID], g)
+				guestIDs[i] = g.ID
 			}
+			stats, err := completedPassportImages(tx, guestIDs)
+			if err != nil {
+				return err
+			}
+			images = stats
 		}
 
 		var buf bytes.Buffer
@@ -116,6 +125,7 @@ func (s *AdminRegistrationService) Export(ctx context.Context, scope AdminScope,
 					strconv.FormatBool(g.HasJapanAddress),
 					deref(g.Nationality),
 					deref(g.PassportNumberLast4),
+					strconv.Itoa(images[g.ID].Count),
 				}
 				for j := range rec {
 					rec[j] = utils.CSVSafe(rec[j])

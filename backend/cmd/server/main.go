@@ -19,6 +19,19 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// imageGateway maps the config to the service settings (nil = feature off).
+func imageGateway(cfg *config.Config) *services.ImageGateway {
+	g := cfg.ImageGateway
+	if g == nil {
+		return nil
+	}
+	return &services.ImageGateway{
+		UploadURL: g.URL + "/v1/uploads", ClientID: g.ClientID, Audience: g.Audience,
+		TicketKey: g.TicketKey, TicketKeyID: g.TicketKeyID, ReceiptKeys: g.ReceiptKeys,
+		HTTP: &http.Client{Timeout: services.GatewayTimeout},
+	}
+}
+
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(logger)
@@ -68,7 +81,7 @@ func run(logger *slog.Logger) error {
 	deps := routes.Deps{
 		Facilities:    services.NewFacilityService(db),
 		Registrations: services.NewRegistrationService(db, clock, tokens, idem, cipher),
-		Manage:        services.NewGuestManageService(db, clock, tokens, cipher),
+		Manage:        services.NewGuestManageService(db, clock, tokens, cipher).WithImageGateway(imageGateway(cfg)),
 		AdminAuth:     services.NewAdminAuthService(db, verifier),
 		Admin:         services.NewAdminRegistrationService(db, clock, tokens, cipher),
 		Surveys:       services.NewSurveyService(db, clock, cfg.SurveyMinResponses),
@@ -94,7 +107,7 @@ func run(logger *slog.Logger) error {
 	go func() {
 		logger.Info("server starting", "addr", cfg.ListenAddr(), "app_env", cfg.AppEnv, "docs", cfg.DocsEnabled(),
 			"firebase_emulator", cfg.FirebaseEmulatorHost != "", "client_ip_header", cfg.ClientIPHeader,
-			"cors_origins", len(cfg.CORSOrigins))
+			"cors_origins", len(cfg.CORSOrigins), "image_gateway", cfg.ImageGateway != nil)
 		errCh <- srv.ListenAndServe()
 	}()
 

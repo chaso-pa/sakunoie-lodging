@@ -28,7 +28,13 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function GuestCard({ guest, index }: { guest: AdminGuest; index: number }) {
+function photoLabel(guest: AdminGuest, timeZone: string) {
+  if (guest.passport_images === 0) return 'なし';
+  const last = guest.passport_image_last_uploaded_at;
+  return `${guest.passport_images}枚${last ? `（最終 ${formatInstant(last, timeZone)}）` : ''}`;
+}
+
+function GuestCard({ guest, index, timeZone }: { guest: AdminGuest; index: number; timeZone: string }) {
   return (
     <Card padding='md' component='li'>
       <Stack gap='sm'>
@@ -52,6 +58,7 @@ function GuestCard({ guest, index }: { guest: AdminGuest; index: number }) {
             <>
               <Field label='国籍'>{guest.nationality ?? '—'}</Field>
               <Field label='旅券番号（下4桁）'>{guest.passport_last4 ? `****${guest.passport_last4}` : '未登録'}</Field>
+              <Field label='パスポート写真'>{photoLabel(guest, timeZone)}</Field>
             </>
           ) : null}
         </SimpleGrid>
@@ -214,9 +221,14 @@ export function AdminRegistrationDetailView({ id }: { id: string }) {
         </Group>
         <Stack gap='sm' component='ul' style={{ listStyle: 'none', padding: 0, margin: 0 }}>
           {d.guests.map((g, i) => (
-            <GuestCard key={g.public_id} guest={g} index={i} />
+            <GuestCard key={g.public_id} guest={g} index={i} timeZone={d.facility.timezone} />
           ))}
         </Stack>
+        {d.guests.some((g) => g.passport_images > 0) ? (
+          <Text size='sm' c='dimmed'>
+            {`パスポート写真は NAS の「${d.facility.code}/${d.check_in_date.replaceAll('-', '')}_${d.public_id}」フォルダにあります（この画面には表示されません）。`}
+          </Text>
+        ) : null}
       </Stack>
 
       <ConfirmDialog

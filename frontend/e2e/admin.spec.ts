@@ -151,7 +151,7 @@ test.describe('admin console', () => {
     expect(csv).toContain(",'=SUM(1),");
     expect(csv).not.toContain(',=SUM(1),');
     expect(csv).not.toContain(SYNTHETIC_PASSPORT);
-    expect(csv).toContain(',1234\r\n');
+    expect(csv).toContain(',1234,0\r\n'); // passport_last4, passport_image_count
     await expect(page.getByText(/をダウンロードしました/)).toBeVisible();
 
     for (const url of watch.requestUrls) {

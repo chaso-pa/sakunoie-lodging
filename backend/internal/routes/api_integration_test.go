@@ -44,6 +44,7 @@ type harness struct {
 	engine *gin.Engine
 	logs   *syncBuffer
 	issuer bool
+	manage *services.GuestManageService
 }
 
 func newHarness(t *testing.T) *harness {
@@ -68,11 +69,13 @@ func newHarness(t *testing.T) *harness {
 		RateLimitCreatePerMin: 1000,
 		RateLimitManagePerMin: 1000,
 		RateLimitSurveyPerMin: 1000,
+		RateLimitUploadPerMin: 1000,
 	}
+	manage := services.NewGuestManageService(db, clock, tokens, cipher)
 	engine, err := routes.NewEngine(cfg, db, routes.Deps{
 		Facilities:    services.NewFacilityService(db),
 		Registrations: services.NewRegistrationService(db, clock, tokens, idem, cipher),
-		Manage:        services.NewGuestManageService(db, clock, tokens, cipher),
+		Manage:        manage,
 		AdminAuth: services.NewAdminAuthService(db, testutil.FakeVerifier{
 			"tok-a": "uid-a", "tok-none": "uid-none", "tok-issuer": "uid-issuer",
 		}),
@@ -83,7 +86,7 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &harness{db: db, engine: engine, logs: logs}
+	return &harness{db: db, engine: engine, logs: logs, manage: manage}
 }
 
 func (h *harness) do(method, path string, body any, headers map[string]string) *httptest.ResponseRecorder {

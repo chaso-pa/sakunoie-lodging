@@ -22,10 +22,11 @@ import (
 // row (then the token); every mutation re-counts guests under that lock and
 // bumps updated_at (the ETag).
 type GuestManageService struct {
-	db     *gorm.DB
-	clock  Clock
-	tokens *TokenService
-	cipher *utils.PassportCipher
+	db      *gorm.DB
+	clock   Clock
+	tokens  *TokenService
+	cipher  *utils.PassportCipher
+	gateway *ImageGateway // nil: passport photo upload is off
 }
 
 func NewGuestManageService(db *gorm.DB, clock Clock, tokens *TokenService, cipher *utils.PassportCipher) *GuestManageService {
@@ -115,19 +116,28 @@ func (s *GuestManageService) summary(tx *gorm.DB, tok *entities.RegistrationAcce
 	}
 	planned := int(reg.PlannedGuestCount)
 	out := &models.ManageSummary{
-		PublicID:          reg.PublicID,
-		Facility:          models.ManageFacility{Code: f.Code, Name: f.Name, Timezone: f.Timezone, MaxGuests: int(f.MaxGuests)},
-		CheckInDate:       utils.CivilDateFromDB(reg.CheckInDate).String(),
-		CheckOutDate:      utils.CivilDateFromDB(reg.CheckOutDate).String(),
-		PlannedGuestCount: planned,
-		RegisteredCount:   len(guests),
-		RemainingCount:    max(planned-len(guests), 0),
-		IsComplete:        len(guests) >= planned,
-		BookingSource:     reg.BookingSource,
-		BookingReference:  reg.BookingReference,
-		EditExpiresAt:     tok.ExpiresAt,
-		Version:           ETag(reg),
-		Guests:            make([]models.ManageGuest, 0, len(guests)),
+		PublicID:            reg.PublicID,
+		Facility:            models.ManageFacility{Code: f.Code, Name: f.Name, Timezone: f.Timezone, MaxGuests: int(f.MaxGuests)},
+		CheckInDate:         utils.CivilDateFromDB(reg.CheckInDate).String(),
+		CheckOutDate:        utils.CivilDateFromDB(reg.CheckOutDate).String(),
+		PlannedGuestCount:   planned,
+		RegisteredCount:     len(guests),
+		RemainingCount:      max(planned-len(guests), 0),
+		IsComplete:          len(guests) >= planned,
+		BookingSource:       reg.BookingSource,
+		BookingReference:    reg.BookingReference,
+		EditExpiresAt:       tok.ExpiresAt,
+		Version:             ETag(reg),
+		PassportImageUpload: s.gateway != nil,
+		Guests:              make([]models.ManageGuest, 0, len(guests)),
+	}
+	ids := make([]uint64, len(guests))
+	for i, g := range guests {
+		ids[i] = g.ID
+	}
+	images, err := completedPassportImages(tx, ids)
+	if err != nil {
+		return nil, err
 	}
 	if reg.EstimatedArrivalTime != nil && len(*reg.EstimatedArrivalTime) >= 5 {
 		hhmm := (*reg.EstimatedArrivalTime)[:5]
@@ -141,6 +151,8 @@ func (s *GuestManageService) summary(tx *gorm.DB, tok *entities.RegistrationAcce
 			HasJapanAddress:  g.HasJapanAddress,
 			PassportLast4:    g.PassportNumberLast4,
 			Editable:         !g.IsRepresentative,
+			PassportImages:   images[g.ID].Count,
+			CanUploadImage:   s.gateway != nil && !g.HasJapanAddress,
 		}
 		if g.NameKana != nil {
 			m := utils.MaskName(*g.NameKana)

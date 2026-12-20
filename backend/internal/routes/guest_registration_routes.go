@@ -5,6 +5,7 @@ import (
 
 	"github.com/chaso-pa/sakunoie-lodging/backend/internal/handlers"
 	"github.com/chaso-pa/sakunoie-lodging/backend/internal/middlewares"
+	"github.com/chaso-pa/sakunoie-lodging/backend/internal/services"
 	"github.com/danielgtaylor/huma/v2"
 )
 
@@ -81,4 +82,16 @@ func SetupGuestRegistrationRoutes(api huma.API, reg *handlers.GuestRegistrationH
 		Errors: []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusGone,
 			http.StatusPreconditionFailed, http.StatusUnprocessableEntity, http.StatusTooManyRequests},
 	}), manage.PatchManageGuest)
+
+	huma.Register(api, manageOp(huma.Operation{
+		OperationID:  "upload-passport-image",
+		Method:       http.MethodPost,
+		Path:         "/guest-registrations/manage/guests/{guest_public_id}/passport-images",
+		Summary:      "Upload a passport photo",
+		Description:  "Stores one passport photo for a guest without a Japanese address (otherwise 403 field_not_editable) in the host's storage. The body is the image itself (JPEG, PNG or WebP, detected from its bytes; at most 15 MB, 413 beyond). 415 image_unsupported_type, 422 image_invalid when it cannot be read, 409 upload_limit_reached (5 photos per guest, or too many uploads in progress), 503 image_storage_unavailable when storage is temporarily unavailable. The photo is never returned by any endpoint. Does not change the registration version (ETag). 404 when photo upload is not available.",
+		MaxBodyBytes: services.PassportImageMaxBytes,
+		Errors: []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusGone,
+			http.StatusRequestEntityTooLarge, http.StatusUnsupportedMediaType, http.StatusUnprocessableEntity,
+			http.StatusTooManyRequests, http.StatusServiceUnavailable},
+	}), manage.UploadPassportImage)
 }

@@ -108,7 +108,9 @@ export const api = axios.create({
 api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   const provider = findTokenProvider(config.url);
   if (provider) {
-    const token = await provider();
+    // A caller that passes its own Authorization (e.g. the completion page, which holds the new edit
+    // token in memory only) keeps it; the provider fills it in otherwise.
+    const token = config.headers.has('Authorization') ? null : await provider();
     if (token) config.headers.set('Authorization', `Bearer ${token}`);
   }
   return config;

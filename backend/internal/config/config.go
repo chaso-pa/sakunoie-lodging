@@ -3,6 +3,7 @@
 package config
 
 import (
+	"crypto/ed25519"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -39,10 +40,26 @@ type Config struct {
 	FirebaseProjectID    string
 	FirebaseEmulatorHost string
 
+	// ImageGateway is nil when the passport photo upload is not configured
+	// (docs/image-post-gateway.md §4.3).
+	ImageGateway *ImageGatewayConfig
+
 	RateLimitCreatePerMin int
 	RateLimitManagePerMin int
 	RateLimitSurveyPerMin int
+	RateLimitUploadPerMin int
 	SurveyMinResponses    int
+}
+
+// ImageGatewayConfig connects to image-post-gateway: tickets are signed with
+// TicketKey, receipts are verified with ReceiptKeys (kid → public key).
+type ImageGatewayConfig struct {
+	URL         string // gateway origin, e.g. https://upload.sakunoie.example
+	ClientID    string // the gateway's client id for this API (ticket iss, receipt aud)
+	Audience    string // ticket aud
+	TicketKey   ed25519.PrivateKey
+	TicketKeyID string
+	ReceiptKeys map[string]ed25519.PublicKey
 }
 
 // ListenAddr is the http.Server address (BIND_ADDR:PORT).
@@ -147,6 +164,12 @@ func Load(getenv func(string) string) (*Config, error) {
 		return nil, errors.New("config: BIND_ADDR must be an IP address (e.g. 127.0.0.1, ::1 or 0.0.0.0)")
 	}
 
+	gw, err := loadImageGateway(getenv)
+	if err != nil {
+		return nil, err
+	}
+	c.ImageGateway = gw
+
 	for _, f := range []struct {
 		name string
 		dst  *int
@@ -155,6 +178,7 @@ func Load(getenv func(string) string) (*Config, error) {
 		{"RATE_LIMIT_CREATE_PER_MIN", &c.RateLimitCreatePerMin, 10},
 		{"RATE_LIMIT_MANAGE_PER_MIN", &c.RateLimitManagePerMin, 60},
 		{"RATE_LIMIT_SURVEY_PER_MIN", &c.RateLimitSurveyPerMin, 10},
+		{"RATE_LIMIT_UPLOAD_PER_MIN", &c.RateLimitUploadPerMin, 10},
 		{"SURVEY_MIN_RESPONSES", &c.SurveyMinResponses, 5},
 	} {
 		v, err := positiveInt(getenv(f.name), f.def)
@@ -164,6 +188,66 @@ func Load(getenv func(string) string) (*Config, error) {
 		*f.dst = v
 	}
 	return c, nil
+}
+
+// imageGatewayVars are all set (feature on) or all unset (feature off); a
+// partial set is refused so a typo cannot silently disable the feature.
+var imageGatewayVars = []string{
+	"IMAGE_GATEWAY_URL", "IMAGE_GATEWAY_TICKET_SIGNING_KEY", "IMAGE_GATEWAY_TICKET_KEY_ID", "IMAGE_GATEWAY_RECEIPT_PUBLIC_KEYS",
+}
+
+var keyIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+
+func loadImageGateway(getenv func(string) string) (*ImageGatewayConfig, error) {
+	set := 0
+	for _, name := range imageGatewayVars {
+		if strings.TrimSpace(getenv(name)) != "" {
+			set++
+		}
+	}
+	if set == 0 {
+		return nil, nil
+	}
+	if set != len(imageGatewayVars) {
+		return nil, errors.New("config: IMAGE_GATEWAY_URL, IMAGE_GATEWAY_TICKET_SIGNING_KEY, IMAGE_GATEWAY_TICKET_KEY_ID and IMAGE_GATEWAY_RECEIPT_PUBLIC_KEYS must be set together (or all unset to disable passport photo upload)")
+	}
+	g := &ImageGatewayConfig{
+		URL:         strings.TrimSpace(getenv("IMAGE_GATEWAY_URL")),
+		ClientID:    orDefault(getenv("IMAGE_GATEWAY_CLIENT_ID"), "sakunoie"),
+		Audience:    orDefault(getenv("IMAGE_GATEWAY_AUDIENCE"), "image-post-gateway"),
+		TicketKeyID: strings.TrimSpace(getenv("IMAGE_GATEWAY_TICKET_KEY_ID")),
+		ReceiptKeys: map[string]ed25519.PublicKey{},
+	}
+	if validateOrigin(g.URL) != nil {
+		return nil, errors.New("config: IMAGE_GATEWAY_URL must be an exact origin like https://upload.sakunoie.example")
+	}
+	if !keyIDPattern.MatchString(g.TicketKeyID) {
+		return nil, errors.New("config: IMAGE_GATEWAY_TICKET_KEY_ID must be 1-64 characters of A-Z a-z 0-9 . _ -")
+	}
+	key, err := utils.ParseEd25519PrivateKey(getenv("IMAGE_GATEWAY_TICKET_SIGNING_KEY"))
+	if err != nil {
+		return nil, fmt.Errorf("config: IMAGE_GATEWAY_TICKET_SIGNING_KEY: %w", err)
+	}
+	g.TicketKey = key
+	for _, entry := range splitList(getenv("IMAGE_GATEWAY_RECEIPT_PUBLIC_KEYS")) {
+		kid, b64, ok := strings.Cut(entry, ":")
+		kid = strings.TrimSpace(kid)
+		if !ok || !keyIDPattern.MatchString(kid) {
+			return nil, errors.New("config: IMAGE_GATEWAY_RECEIPT_PUBLIC_KEYS must be kid:base64 entries separated by commas")
+		}
+		if _, dup := g.ReceiptKeys[kid]; dup {
+			return nil, errors.New("config: IMAGE_GATEWAY_RECEIPT_PUBLIC_KEYS has a duplicate kid")
+		}
+		pub, err := utils.ParseEd25519PublicKey(b64)
+		if err != nil {
+			return nil, fmt.Errorf("config: IMAGE_GATEWAY_RECEIPT_PUBLIC_KEYS: %w", err)
+		}
+		g.ReceiptKeys[kid] = pub
+	}
+	if len(g.ReceiptKeys) == 0 {
+		return nil, errors.New("config: IMAGE_GATEWAY_RECEIPT_PUBLIC_KEYS must list at least one key")
+	}
+	return g, nil
 }
 
 // headerToken is an RFC 9110 field-name token.

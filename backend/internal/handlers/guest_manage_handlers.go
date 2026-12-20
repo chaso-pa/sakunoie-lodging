@@ -47,3 +47,11 @@ func (h *GuestManageHandlers) PatchManageGuest(ctx context.Context, in *models.P
 	}
 	return manageOutput(s), nil
 }
+
+func (h *GuestManageHandlers) UploadPassportImage(ctx context.Context, in *models.PassportImageUploadInput) (*models.ManageOutput, error) {
+	s, err := h.Manage.UploadPassportImage(ctx, middlewares.EditTokenFrom(ctx), in.GuestPublicID, in.RawBody)
+	if err != nil {
+		return nil, toHTTPError(ctx, err)
+	}
+	return manageOutput(s), nil
+}
