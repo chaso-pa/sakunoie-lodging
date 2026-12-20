@@ -28,6 +28,7 @@ func imageGateway(cfg *config.Config) *services.ImageGateway {
 	return &services.ImageGateway{
 		UploadURL: g.URL + "/v1/uploads", ClientID: g.ClientID, Audience: g.Audience,
 		TicketKey: g.TicketKey, TicketKeyID: g.TicketKeyID, ReceiptKeys: g.ReceiptKeys,
+		HTTP: &http.Client{Timeout: services.GatewayTimeout},
 	}
 }
 
