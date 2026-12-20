@@ -81,4 +81,25 @@ func SetupGuestRegistrationRoutes(api huma.API, reg *handlers.GuestRegistrationH
 		Errors: []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusGone,
 			http.StatusPreconditionFailed, http.StatusUnprocessableEntity, http.StatusTooManyRequests},
 	}), manage.PatchManageGuest)
+
+	huma.Register(api, manageOp(huma.Operation{
+		OperationID:   "create-passport-image-ticket",
+		Method:        http.MethodPost,
+		Path:          "/guest-registrations/manage/guests/{guest_public_id}/passport-image-tickets",
+		Summary:       "Get an upload ticket for a passport photo",
+		Description:   "Signs a short-lived (10 min, never past the edit link) image-post-gateway upload ticket for one guest without a Japanese address (otherwise 403 field_not_editable). The browser posts the photo to upload_url with the ticket as Authorization: Bearer, then sends the gateway's receipt to passport-image-receipts. At most 3 unfinished tickets and 5 stored photos per guest (409 upload_limit_reached). 404 when the upload is not configured. Cache-Control: no-store.",
+		DefaultStatus: http.StatusCreated,
+		Errors: []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict,
+			http.StatusGone, http.StatusTooManyRequests},
+	}), manage.CreatePassportImageTicket)
+
+	huma.Register(api, manageOp(huma.Operation{
+		OperationID: "record-passport-image-receipt",
+		Method:      http.MethodPost,
+		Path:        "/guest-registrations/manage/passport-image-receipts",
+		Summary:     "Record a passport photo upload",
+		Description: "Verifies the receipt signed by image-post-gateway (issuer, audience, signature) and marks the matching upload of this registration as stored. A receipt of another registration, or with another path, is 422 receipt_invalid; recording the same receipt again returns the summary; another file for a recorded upload is 409 receipt_conflict. Does not change the registration version (ETag). 404 when the upload is not configured.",
+		Errors: []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusConflict, http.StatusGone,
+			http.StatusUnprocessableEntity, http.StatusTooManyRequests},
+	}), manage.RecordPassportImageReceipt)
 }

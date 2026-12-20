@@ -285,5 +285,26 @@
     "thanksBody": "Your answers help us improve the stay for future guests.",
     "backHome": "Back to home",
     "errorTitle": "We could not send your answers"
+  },
+  "photo": {
+    "title": "Passport photo (optional)",
+    "intro": "Guests without an address in Japan can send a photo of their passport's photo page. It is for the host's records; the host still checks the original at check-in. Sent photos are not shown on this page.",
+    "none": "No photo sent yet.",
+    "sent": "{count, plural, one {# photo sent} other {# photos sent}}",
+    "choose": "Choose a photo",
+    "placeholder": "JPEG, PNG or WebP (up to 15 MB)",
+    "send": "Send",
+    "done": "Your photo has been sent.",
+    "completionTitle": "Passport photo (optional)",
+    "completionBody": "Guests without an address in Japan can send a passport photo here. You can also send it later from your edit link.",
+    "errors": {
+      "type": "Please choose a JPEG, PNG or WebP image.",
+      "size": "The image is too large. Please choose one of 15 MB or less.",
+      "unreadable": "The image could not be read. Please take the photo again in good light, with the whole page visible.",
+      "limit": "The maximum number of photos has been reached. Please contact the host if you need to send more.",
+      "busy": "Too many requests in a short time. Please wait a moment and try again.",
+      "unavailable": "Photos cannot be stored right now. Please try again later, or send it later from your edit link.",
+      "failed": "The photo could not be sent. Please try again."
+    }
   }
 }

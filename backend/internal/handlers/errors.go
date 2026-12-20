@@ -33,6 +33,9 @@ var domainErrors = []struct {
 	{services.ErrInvitationExpired, http.StatusGone, "invitation link has expired"},
 	{services.ErrInvitationUsed, http.StatusConflict, "invitation link was already used"},
 	{services.ErrInvitationDatesMismatch, http.StatusUnprocessableEntity, "stay dates must match the invitation"},
+	{services.ErrUploadLimitReached, http.StatusConflict, "upload limit reached"},
+	{services.ErrReceiptInvalid, http.StatusUnprocessableEntity, "upload receipt is invalid"},
+	{services.ErrReceiptConflict, http.StatusConflict, "upload was already recorded with another file"},
 }
 
 // toHTTPError maps a service error to the envelope with a stable code.

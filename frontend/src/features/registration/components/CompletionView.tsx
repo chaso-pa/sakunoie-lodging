@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { InfoBanner } from '@/components/InfoBanner';
 import { paths } from '@/config/paths';
+import { CompletionPhotos } from '@/features/registration/components/CompletionPhotos';
 import { RegistrationStatus } from '@/features/registration/components/RegistrationStatus';
 import { useWizardStore } from '@/features/registration/stores/wizard-store';
 import { formatInstant } from '@/features/registration/utils/format';
@@ -106,6 +107,8 @@ export function CompletionView() {
             </Group>
           </Stack>
         </Card>
+
+        <CompletionPhotos registrationPublicId={registration.public_id} editToken={token} />
       </Stack>
     </Container>
   );

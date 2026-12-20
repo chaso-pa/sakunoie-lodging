@@ -82,6 +82,16 @@ components:
           type:
             - string
             - "null"
+        passport_image_last_uploaded_at:
+          description: When the latest photo was stored
+          format: date-time
+          type:
+            - string
+            - "null"
+        passport_images:
+          description: Passport photos stored on the NAS through image-post-gateway (the file is not served by this API)
+          format: int64
+          type: integer
         passport_last4:
           description: Last 4 characters only
           type:
@@ -105,6 +115,8 @@ components:
         - has_japan_address
         - nationality
         - passport_last4
+        - passport_images
+        - passport_image_last_uploaded_at
       type: object
     AdminInvitation:
       additionalProperties: false
@@ -848,6 +860,9 @@ components:
     ManageGuest:
       additionalProperties: false
       properties:
+        can_upload_passport_image:
+          description: Whether a passport photo upload ticket can be requested for this guest (feature on and has_japan_address=false)
+          type: boolean
         editable:
           description: Whether the edit token may correct this guest (companions only)
           type: boolean
@@ -866,6 +881,10 @@ components:
           type:
             - string
             - "null"
+        passport_images:
+          description: Passport photos stored for this guest (completed uploads)
+          format: int64
+          type: integer
         passport_last4:
           description: Last 4 characters only
           type:
@@ -887,6 +906,8 @@ components:
         - has_japan_address
         - passport_last4
         - editable
+        - passport_images
+        - can_upload_passport_image
       type: object
     ManageSummary:
       additionalProperties: false
@@ -922,6 +943,9 @@ components:
           type: array
         is_complete:
           type: boolean
+        passport_image_upload_enabled:
+          description: Whether passport photo upload through image-post-gateway is configured
+          type: boolean
         planned_guest_count:
           format: int64
           type: integer
@@ -950,7 +974,46 @@ components:
         - booking_reference
         - edit_expires_at
         - version
+        - passport_image_upload_enabled
         - guests
+      type: object
+    PassportImageReceiptInputBody:
+      additionalProperties: false
+      properties:
+        receipt:
+          description: The receipt returned by image-post-gateway
+          maxLength: 8192
+          minLength: 1
+          type: string
+      required:
+        - receipt
+      type: object
+    PassportImageTicket:
+      additionalProperties: false
+      properties:
+        expires_at:
+          format: date-time
+          type: string
+        max_bytes:
+          description: Maximum upload body size
+          format: int64
+          type: integer
+        ticket:
+          description: "Signed upload ticket; send it to upload_url as Authorization: Bearer"
+          type: string
+        upload_public_id:
+          format: uuid
+          type: string
+        upload_url:
+          description: image-post-gateway upload endpoint (multipart/form-data, one part named file)
+          format: uri
+          type: string
+      required:
+        - ticket
+        - upload_url
+        - upload_public_id
+        - expires_at
+        - max_bytes
       type: object
     PatchManageGuestBody:
       additionalProperties: false
@@ -2291,6 +2354,154 @@ paths:
       security:
         - editToken: []
       summary: Correct a companion
+      tags:
+        - Guest manage
+  /api/v1/guest-registrations/manage/guests/{guest_public_id}/passport-image-tickets:
+    post:
+      description: "Signs a short-lived (10 min, never past the edit link) image-post-gateway upload ticket for one guest without a Japanese address (otherwise 403 field_not_editable). The browser posts the photo to upload_url with the ticket as Authorization: Bearer, then sends the gateway's receipt to passport-image-receipts. At most 3 unfinished tickets and 5 stored photos per guest (409 upload_limit_reached). 404 when the upload is not configured. Cache-Control: no-store."
+      operationId: create-passport-image-ticket
+      parameters:
+        - description: Guest public ID from the manage summary
+          in: path
+          name: guest_public_id
+          required: true
+          schema:
+            description: Guest public ID from the manage summary
+            format: uuid
+            type: string
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PassportImageTicket"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Conflict
+        "410":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Gone
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Internal Server Error
+      security:
+        - editToken: []
+      summary: Get an upload ticket for a passport photo
+      tags:
+        - Guest manage
+  /api/v1/guest-registrations/manage/passport-image-receipts:
+    post:
+      description: Verifies the receipt signed by image-post-gateway (issuer, audience, signature) and marks the matching upload of this registration as stored. A receipt of another registration, or with another path, is 422 receipt_invalid; recording the same receipt again returns the summary; another file for a recorded upload is 409 receipt_conflict. Does not change the registration version (ETag). 404 when the upload is not configured.
+      operationId: record-passport-image-receipt
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PassportImageReceiptInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManageSummary"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            ETag:
+              schema:
+                type: string
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Conflict
+        "410":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Gone
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Internal Server Error
+      security:
+        - editToken: []
+      summary: Record a passport photo upload
       tags:
         - Guest manage
   /api/v1/invitations/current:

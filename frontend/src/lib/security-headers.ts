@@ -16,6 +16,9 @@ type CspOptions = {
   apiOrigin?: string;
   /** `host:port` of the Firebase Auth Emulator, when used (dev/E2E). */
   firebaseAuthEmulatorHost?: string;
+  /** image-post-gateway origin; allowed in `connect-src` only when `allowImageGateway` (registration pages). */
+  imageGatewayOrigin?: string;
+  allowImageGateway?: boolean;
   /** Adds `frame-src` for the Airbnb listing embed (airbnb.com and airbnb.jp); only for `isHomePath` pages. */
   allowAirbnbFrame?: boolean;
 };
@@ -34,16 +37,23 @@ export const isAdminPath = (pathname: string) => pathname === '/admin' || pathna
 export const isSensitivePath = (pathname: string) =>
   isAdminPath(pathname) || /^\/[^/]+\/(registration|stays)(\/|$)/.test(pathname);
 
+/** `/{locale}/registration/...` (completion and manage): the only pages that upload passport photos. */
+const GUEST_REGISTRATION_PATH = new RegExp(`^/(${routing.locales.join('|')})/registration(/|$)`);
+export const isGuestRegistrationPath = (pathname: string) => GUEST_REGISTRATION_PATH.test(pathname);
+
 export const buildCsp = ({
   nonce,
   isDev,
   isAdmin,
   apiOrigin,
   firebaseAuthEmulatorHost,
+  imageGatewayOrigin,
+  allowImageGateway = false,
   allowAirbnbFrame = false
 }: CspOptions) => {
   const connectSrc = ["'self'"];
   if (apiOrigin) connectSrc.push(apiOrigin);
+  if (imageGatewayOrigin && allowImageGateway && !isAdmin) connectSrc.push(imageGatewayOrigin);
   if (isAdmin) {
     if (firebaseAuthEmulatorHost) {
       connectSrc.push(`http://${firebaseAuthEmulatorHost}`);

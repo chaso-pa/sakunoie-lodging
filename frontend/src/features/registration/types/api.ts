@@ -42,6 +42,10 @@ export type ManageGuest = {
   has_japan_address: boolean;
   passport_last4: string | null;
   editable: boolean;
+  /** Passport photos stored for this guest. */
+  passport_images: number;
+  /** A ticket can be requested (upload configured and no Japanese address). */
+  can_upload_passport_image: boolean;
 };
 
 export type ManageSummary = {
@@ -59,5 +63,15 @@ export type ManageSummary = {
   edit_expires_at: string;
   /** Equals the ETag; sent back as If-Match. */
   version: string;
+  passport_image_upload_enabled: boolean;
   guests: ManageGuest[];
+};
+
+/** `POST /guest-registrations/manage/guests/{id}/passport-image-tickets`. */
+export type PassportImageTicket = {
+  ticket: string;
+  upload_url: string;
+  upload_public_id: string;
+  expires_at: string;
+  max_bytes: number;
 };

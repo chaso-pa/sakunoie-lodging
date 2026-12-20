@@ -1,8 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import createMiddleware from 'next-intl/middleware';
 import { apiOrigin } from '@/config/api';
+import { imageGatewayOrigin } from '@/config/image-gateway';
 import { routing } from '@/i18n/routing';
-import { buildCsp, buildPageHeaders, createNonce, isAdminPath, isHomePath } from '@/lib/security-headers';
+import {
+  buildCsp,
+  buildPageHeaders,
+  createNonce,
+  isAdminPath,
+  isGuestRegistrationPath,
+  isHomePath
+} from '@/lib/security-headers';
 
 const handleI18nRouting = createMiddleware(routing);
 
@@ -16,6 +24,9 @@ export default function proxy(request: NextRequest) {
     isAdmin,
     apiOrigin,
     firebaseAuthEmulatorHost: process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST || undefined,
+    // Passport photos are uploaded from the completion and manage pages only.
+    imageGatewayOrigin,
+    allowImageGateway: isGuestRegistrationPath(pathname),
     // The Airbnb listing embed lives on the home page only (root CLAUDE.md §13).
     allowAirbnbFrame: isHomePath(pathname)
   });

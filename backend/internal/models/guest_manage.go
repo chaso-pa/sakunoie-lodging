@@ -23,6 +23,8 @@ type ManageGuest struct {
 	HasJapanAddress  bool    `json:"has_japan_address"`
 	PassportLast4    *string `json:"passport_last4" doc:"Last 4 characters only"`
 	Editable         bool    `json:"editable" doc:"Whether the edit token may correct this guest (companions only)"`
+	PassportImages   int     `json:"passport_images" doc:"Passport photos stored for this guest (completed uploads)"`
+	CanUploadImage   bool    `json:"can_upload_passport_image" doc:"Whether a passport photo upload ticket can be requested for this guest (feature on and has_japan_address=false)"`
 }
 
 type ManageSummary struct {
@@ -39,6 +41,7 @@ type ManageSummary struct {
 	BookingReference     *string        `json:"booking_reference"`
 	EditExpiresAt        time.Time      `json:"edit_expires_at" doc:"UTC instant after which the edit token returns 410"`
 	Version              string         `json:"version" doc:"Same value as the ETag header; send it as If-Match on PATCH"`
+	PassportImageUpload  bool           `json:"passport_image_upload_enabled" doc:"Whether passport photo upload through image-post-gateway is configured"`
 	Guests               []ManageGuest  `json:"guests" nullable:"false"`
 }
 
@@ -106,4 +109,31 @@ type PatchManageGuestInput struct {
 	GuestPublicID string `path:"guest_public_id" format:"uuid" doc:"Guest public ID from the manage summary"`
 	IfMatch       string `header:"If-Match" required:"true" doc:"ETag from the last GET (required; 412 when stale)"`
 	Body          PatchManageGuestBody
+}
+
+// Passport photo upload through image-post-gateway
+// (docs/image-post-gateway.md §4.2). Neither the ticket's path nor any
+// stored file name is returned outside the signed ticket itself.
+
+type PassportImageTicketInput struct {
+	GuestPublicID string `path:"guest_public_id" format:"uuid" doc:"Guest public ID from the manage summary"`
+}
+
+type PassportImageTicket struct {
+	Ticket         string    `json:"ticket" doc:"Signed upload ticket; send it to upload_url as Authorization: Bearer"`
+	UploadURL      string    `json:"upload_url" format:"uri" doc:"image-post-gateway upload endpoint (multipart/form-data, one part named file)"`
+	UploadPublicID string    `json:"upload_public_id" format:"uuid"`
+	ExpiresAt      time.Time `json:"expires_at"`
+	MaxBytes       int64     `json:"max_bytes" doc:"Maximum upload body size"`
+}
+
+type PassportImageTicketOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         PassportImageTicket
+}
+
+type PassportImageReceiptInput struct {
+	Body struct {
+		Receipt string `json:"receipt" minLength:"1" maxLength:"8192" doc:"The receipt returned by image-post-gateway"`
+	}
 }

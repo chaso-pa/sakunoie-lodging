@@ -7,9 +7,11 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { InfoBanner } from '@/components/InfoBanner';
 import { manageSummaryQueryKey, useManageSummary } from '@/features/registration/api/get-manage-summary';
+import { passportPhotoUploadAvailable } from '@/features/registration/api/upload-passport-photo';
 import { AddCompanionsForm } from '@/features/registration/components/AddCompanionsForm';
 import { ApiErrorBanner } from '@/features/registration/components/ApiErrorBanner';
 import { CompanionEditForm } from '@/features/registration/components/CompanionEditForm';
+import { PassportPhotoUpload } from '@/features/registration/components/PassportPhotoUpload';
 import { RegistrationStatus } from '@/features/registration/components/RegistrationStatus';
 import { StayEditForm } from '@/features/registration/components/StayEditForm';
 import { consumeTokenFragment, manageTokenStore } from '@/features/registration/stores/manage-token-store';
@@ -229,6 +231,11 @@ function ManageContent({ summary, notice, setNotice, onError, onFinish }: Manage
             <GuestItem
               key={guest.public_id}
               guest={guest}
+              photo={
+                passportPhotoUploadAvailable(summary) && guest.can_upload_passport_image ? (
+                  <PassportPhotoUpload guest={guest} onError={onError} />
+                ) : null
+              }
               editing={editingGuest === guest.public_id}
               onEdit={() => {
                 setNotice(null);
@@ -273,9 +280,15 @@ function ManageContent({ summary, notice, setNotice, onError, onFinish }: Manage
   );
 }
 
-type GuestItemProps = { guest: ManageGuest; editing: boolean; onEdit: () => void; editForm: React.ReactNode };
+type GuestItemProps = {
+  guest: ManageGuest;
+  editing: boolean;
+  onEdit: () => void;
+  editForm: React.ReactNode;
+  photo: React.ReactNode;
+};
 
-function GuestItem({ guest, editing, onEdit, editForm }: GuestItemProps) {
+function GuestItem({ guest, editing, onEdit, editForm, photo }: GuestItemProps) {
   const t = useTranslations();
   const notSet = t('common.notSet');
   return (
@@ -308,6 +321,7 @@ function GuestItem({ guest, editing, onEdit, editForm }: GuestItemProps) {
           </Group>
         ) : null}
         {editing ? editForm : null}
+        {photo}
       </Stack>
     </Card>
   );

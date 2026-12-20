@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildCsp, buildPageHeaders, createNonce, isHomePath, isSensitivePath } from '@/lib/security-headers';
+import {
+  buildCsp,
+  buildPageHeaders,
+  createNonce,
+  isGuestRegistrationPath,
+  isHomePath,
+  isSensitivePath
+} from '@/lib/security-headers';
 
 const directive = (csp: string, name: string) =>
   csp
@@ -96,6 +103,47 @@ describe('buildCsp with a cross-origin API (NEXT_PUBLIC_API_BASE_URL)', () => {
         'connect-src'
       )
     ).toBe("'self' https://api.sakunoie.example http://127.0.0.1:9099");
+  });
+});
+
+describe('buildCsp with the passport photo gateway (NEXT_PUBLIC_IMAGE_GATEWAY_URL)', () => {
+  const imageGatewayOrigin = 'https://upload.sakunoie.example';
+  const apiOrigin = 'https://api.sakunoie.example';
+
+  it('allows the gateway in connect-src on the completion and manage pages only', () => {
+    for (const p of ['/ja/registration/complete', '/en/registration/manage', '/zh-CN/registration']) {
+      expect(isGuestRegistrationPath(p), p).toBe(true);
+    }
+    for (const p of [
+      '/ja',
+      '/ja/stays/saku-no-ie/registration',
+      '/admin/registration',
+      '/ja/survey',
+      '/registration'
+    ]) {
+      expect(isGuestRegistrationPath(p), p).toBe(false);
+    }
+    const csp = buildCsp({
+      nonce: 'n',
+      isDev: false,
+      isAdmin: false,
+      apiOrigin,
+      imageGatewayOrigin,
+      allowImageGateway: true
+    });
+    expect(directive(csp, 'connect-src')).toBe("'self' https://api.sakunoie.example https://upload.sakunoie.example");
+  });
+
+  it('never allows it elsewhere or on admin pages', () => {
+    expect(
+      directive(buildCsp({ nonce: 'n', isDev: false, isAdmin: false, apiOrigin, imageGatewayOrigin }), 'connect-src')
+    ).toBe("'self' https://api.sakunoie.example");
+    expect(
+      directive(
+        buildCsp({ nonce: 'n', isDev: false, isAdmin: true, imageGatewayOrigin, allowImageGateway: true }),
+        'connect-src'
+      )
+    ).not.toContain('upload.sakunoie.example');
   });
 });
 

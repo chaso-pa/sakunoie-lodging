@@ -103,6 +103,7 @@ const summary: ManageSummary = {
   booking_reference: null,
   edit_expires_at: '2026-12-03T14:59:59.999999Z',
   version: '"rabc"',
+  passport_image_upload_enabled: false,
   guests: []
 };
 

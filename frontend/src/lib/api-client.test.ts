@@ -120,4 +120,18 @@ describe('cross-origin API base URL', () => {
     expect(seen?.url).toBe('https://api.sakunoie.example/api/v1/guest-registrations/manage');
     expect(seen?.url).not.toContain('secret-token');
   });
+
+  it('keeps an Authorization header the caller set (the completion page passes its in-memory token)', async () => {
+    const { api, registerAuthTokenProvider } = await load('https://api.sakunoie.example');
+    registerAuthTokenProvider('/guest-registrations/manage', () => 'session-token');
+    let seen: unknown;
+    await api.get('/guest-registrations/manage', {
+      headers: { Authorization: 'Bearer explicit-token' },
+      adapter: async (config) => {
+        seen = config.headers.get('Authorization');
+        return { data: {}, status: 200, statusText: 'OK', headers: {}, config };
+      }
+    });
+    expect(seen).toBe('Bearer explicit-token');
+  });
 });
