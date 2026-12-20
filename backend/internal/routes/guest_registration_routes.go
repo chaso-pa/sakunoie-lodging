@@ -5,6 +5,7 @@ import (
 
 	"github.com/chaso-pa/sakunoie-lodging/backend/internal/handlers"
 	"github.com/chaso-pa/sakunoie-lodging/backend/internal/middlewares"
+	"github.com/chaso-pa/sakunoie-lodging/backend/internal/services"
 	"github.com/danielgtaylor/huma/v2"
 )
 
@@ -83,23 +84,14 @@ func SetupGuestRegistrationRoutes(api huma.API, reg *handlers.GuestRegistrationH
 	}), manage.PatchManageGuest)
 
 	huma.Register(api, manageOp(huma.Operation{
-		OperationID:   "create-passport-image-ticket",
-		Method:        http.MethodPost,
-		Path:          "/guest-registrations/manage/guests/{guest_public_id}/passport-image-tickets",
-		Summary:       "Get an upload ticket for a passport photo",
-		Description:   "Signs a short-lived (10 min, never past the edit link) image-post-gateway upload ticket for one guest without a Japanese address (otherwise 403 field_not_editable). The browser posts the photo to upload_url with the ticket as Authorization: Bearer, then sends the gateway's receipt to passport-image-receipts. At most 3 unfinished tickets and 5 stored photos per guest (409 upload_limit_reached). 404 when the upload is not configured. Cache-Control: no-store.",
-		DefaultStatus: http.StatusCreated,
-		Errors: []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict,
-			http.StatusGone, http.StatusTooManyRequests},
-	}), manage.CreatePassportImageTicket)
-
-	huma.Register(api, manageOp(huma.Operation{
-		OperationID: "record-passport-image-receipt",
-		Method:      http.MethodPost,
-		Path:        "/guest-registrations/manage/passport-image-receipts",
-		Summary:     "Record a passport photo upload",
-		Description: "Verifies the receipt signed by image-post-gateway (issuer, audience, signature) and marks the matching upload of this registration as stored. A receipt of another registration, or with another path, is 422 receipt_invalid; recording the same receipt again returns the summary; another file for a recorded upload is 409 receipt_conflict. Does not change the registration version (ETag). 404 when the upload is not configured.",
-		Errors: []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusConflict, http.StatusGone,
-			http.StatusUnprocessableEntity, http.StatusTooManyRequests},
-	}), manage.RecordPassportImageReceipt)
+		OperationID:  "upload-passport-image",
+		Method:       http.MethodPost,
+		Path:         "/guest-registrations/manage/guests/{guest_public_id}/passport-images",
+		Summary:      "Upload a passport photo",
+		Description:  "Stores one passport photo for a guest without a Japanese address (otherwise 403 field_not_editable) in the host's storage. The body is the image itself (JPEG, PNG or WebP, detected from its bytes; at most 15 MB, 413 beyond). 415 image_unsupported_type, 422 image_invalid when it cannot be read, 409 upload_limit_reached (5 photos per guest, or too many uploads in progress), 503 image_storage_unavailable when storage is temporarily unavailable. The photo is never returned by any endpoint. Does not change the registration version (ETag). 404 when photo upload is not available.",
+		MaxBodyBytes: services.PassportImageMaxBytes,
+		Errors: []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusGone,
+			http.StatusRequestEntityTooLarge, http.StatusUnsupportedMediaType, http.StatusUnprocessableEntity,
+			http.StatusTooManyRequests, http.StatusServiceUnavailable},
+	}), manage.UploadPassportImage)
 }

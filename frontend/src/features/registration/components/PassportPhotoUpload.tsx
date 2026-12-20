@@ -15,13 +15,14 @@ import { ApiError } from '@/lib/api-client';
 
 type PhotoErrorKey = 'type' | 'size' | 'unreadable' | 'limit' | 'busy' | 'unavailable' | 'failed';
 
-/** Localized reason for a failed upload (API and gateway codes). */
+/** Localized reason for a failed upload, by API status and error code. */
 const photoErrorKey = (error: unknown): PhotoErrorKey => {
   if (!(error instanceof ApiError)) return 'failed';
+  if (error.status === 413) return 'size';
   switch (error.code) {
-    case 'unsupported_media_type':
+    case 'image_unsupported_type':
       return 'type';
-    case 'payload_too_large':
+    case 'image_too_large':
       return 'size';
     case 'image_invalid':
       return 'unreadable';
@@ -29,7 +30,7 @@ const photoErrorKey = (error: unknown): PhotoErrorKey => {
       return 'limit';
     case 'rate_limited':
       return 'busy';
-    case 'storage_unavailable':
+    case 'image_storage_unavailable':
       return 'unavailable';
   }
   return 'failed';
@@ -46,7 +47,7 @@ type Props = {
 
 /**
  * Optional passport photo for a guest without a Japanese address. The photo goes to the host's
- * storage through image-post-gateway and is never shown again here (the API cannot serve it).
+ * storage through the API and is never shown again here (no endpoint serves it).
  */
 export function PassportPhotoUpload({ guest, editToken, onError, onUploaded }: Props) {
   const t = useTranslations('photo');

@@ -19,6 +19,7 @@ const (
 	LimitCreate = "create"
 	LimitManage = "manage"
 	LimitSurvey = "survey"
+	LimitUpload = "upload"
 )
 
 // ClassifyRoute maps a Gin route template to a rate-limit class ("" = none).
@@ -26,6 +27,10 @@ func ClassifyRoute(method, route string) string {
 	switch {
 	case method == http.MethodPost && route == "/api/v1/guest-registrations":
 		return LimitCreate
+	// Photo uploads are heavier than other manage calls: their own, lower budget.
+	case method == http.MethodPost && strings.HasPrefix(route, "/api/v1/guest-registrations/manage/") &&
+		strings.HasSuffix(route, "/passport-images"):
+		return LimitUpload
 	case strings.HasPrefix(route, "/api/v1/guest-registrations/manage"),
 		method == http.MethodGet && route == "/api/v1/invitations/current":
 		return LimitManage

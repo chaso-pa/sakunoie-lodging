@@ -66,9 +66,9 @@ throwaway compose URLs.
 | `IDEMPOTENCY_HMAC_KEY` | yes | base64 of 32 bytes (HMAC of create request bodies) |
 | `FIREBASE_PROJECT_ID` | yes | ID-token audience, e.g. `demo-sakunoie` with the emulator |
 | `FIREBASE_AUTH_EMULATOR_HOST` | dev/test only | e.g. `127.0.0.1:9099`. It disables signature checks, so the server refuses it with `APP_ENV=production` or a project ID that does not start with `demo-`. |
-| `RATE_LIMIT_CREATE_PER_MIN`, `RATE_LIMIT_MANAGE_PER_MIN`, `RATE_LIMIT_SURVEY_PER_MIN` | no (10/60/10) | per-IP limits. The E2E stack uses 1000. |
+| `RATE_LIMIT_CREATE_PER_MIN`, `RATE_LIMIT_MANAGE_PER_MIN`, `RATE_LIMIT_SURVEY_PER_MIN`, `RATE_LIMIT_UPLOAD_PER_MIN` | no (10/60/10/10) | per-IP limits (upload = passport photos). The E2E stack uses 1000. |
 | `SURVEY_MIN_RESPONSES` | no (5) | small-cell threshold of the survey summary |
-| `IMAGE_GATEWAY_URL` | no (all four or none) | origin of [image-post-gateway](../docs/image-post-gateway.md) for passport photo uploads, e.g. `https://upload.sakunoie.example`. Tickets name `<origin>/v1/uploads`. All four `IMAGE_GATEWAY_*` variables below unset = the feature is off (ticket and receipt endpoints answer 404); a partial set is refused at startup. |
+| `IMAGE_GATEWAY_URL` | no (all four or none) | **internal** origin of [image-post-gateway](../docs/image-post-gateway.md), e.g. `http://192.168.3.101:8090`; the API relays passport photos to `<origin>/v1/uploads`. Only the API may reach it (no public hostname). All four `IMAGE_GATEWAY_*` variables unset = the feature is off (the upload endpoint answers 404); a partial set is refused at startup. |
 | `IMAGE_GATEWAY_TICKET_SIGNING_KEY` | with the gateway | Ed25519 private key (base64 of the 32-byte seed, as printed by the gateway's `go run ./cmd/keygen`) that signs upload tickets. Its public key goes into the gateway's `clients.yaml` under client `sakunoie`. Secret. |
 | `IMAGE_GATEWAY_TICKET_KEY_ID` | with the gateway | the `kid` of that key in `clients.yaml` (`[A-Za-z0-9._-]{1,64}`) |
 | `IMAGE_GATEWAY_RECEIPT_PUBLIC_KEYS` | with the gateway | `kid:base64,…`: the gateway's receipt public key(s) by `GATEWAY_RECEIPT_KEY_ID`; several during rotation |

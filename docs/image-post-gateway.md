@@ -1,7 +1,9 @@
 # image-post-gateway — 作成指示書
 
 > Status: 仕様ベースライン(2026-12-19、deep interview 10 ラウンド、最終曖昧さ 18%)。
-> 2026-12-20: gateway は別リポジトリ `image-post-gateway` で実装済み。sakunoie 側(§4)も実装済みで、実装上の決定と仕様からの差分は `CLAUDE.md` §13「Passport photo upload through image-post-gateway」に記録した(主な差分: 写真はウィザード内ではなく登録完了ページで選ぶ)。
+> 2026-12-20: gateway は別リポジトリ `image-post-gateway` で実装済み。sakunoie 側(§4)も実装済みで、実装上の決定と仕様からの差分は `CLAUDE.md` §13「Passport photo upload through image-post-gateway」に記録した。
+>
+> **改訂(2026-12-21、オーナー決定): R1 を「sakunoie API が画像を中継する」に変更。** 外部の人が gateway の存在を知ることができないようにするため、ブラウザは sakunoie API(`POST …/manage/guests/{guest_public_id}/passport-images`、本文は画像そのもの)にだけ送る。API がチケットを発行して gateway に転送し、受領証を検証して記録する。gateway は内部ネットワークだけに置き、公開ホスト名・CORS・フロントの CSP 追加・`NEXT_PUBLIC_IMAGE_GATEWAY_URL` は使わない。以下の §2・§3.9(CORS)・§3.12(Tunnel での公開)・§4.2〜§4.4 のうち、ブラウザが gateway を直接呼ぶ前提の記述は置き換えられている(チケット・受領証・パス・保存の仕様はそのまま)。gateway の per-IP レート制限は API の IP だけを見るので、API の上限に合わせて引き上げる。その他の差分: 写真はウィザード内ではなく登録完了ページと編集リンクで選ぶ。
 > 対象: 新規プロジェクト `image-post-gateway`(このリポジトリの外の独立した subproject)と、それを使う sakunoie-lodging 側の連携変更。
 > sakunoie 側の制約は `CLAUDE.md`(§2, §3.3, §4.7, §4.9, §8, §11)が優先する。**VERIFY** は運用者・法務の確認が必要な項目。
 

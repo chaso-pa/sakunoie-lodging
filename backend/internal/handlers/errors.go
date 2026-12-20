@@ -34,8 +34,10 @@ var domainErrors = []struct {
 	{services.ErrInvitationUsed, http.StatusConflict, "invitation link was already used"},
 	{services.ErrInvitationDatesMismatch, http.StatusUnprocessableEntity, "stay dates must match the invitation"},
 	{services.ErrUploadLimitReached, http.StatusConflict, "upload limit reached"},
-	{services.ErrReceiptInvalid, http.StatusUnprocessableEntity, "upload receipt is invalid"},
-	{services.ErrReceiptConflict, http.StatusConflict, "upload was already recorded with another file"},
+	{services.ErrImageTooLarge, http.StatusRequestEntityTooLarge, "the photo is too large"},
+	{services.ErrImageType, http.StatusUnsupportedMediaType, "the photo must be JPEG, PNG or WebP"},
+	{services.ErrImageInvalid, http.StatusUnprocessableEntity, "the photo could not be read"},
+	{services.ErrImageStorage, http.StatusServiceUnavailable, "photos cannot be stored right now"},
 }
 
 // toHTTPError maps a service error to the envelope with a stable code.

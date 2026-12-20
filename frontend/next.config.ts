@@ -2,15 +2,12 @@ import path from 'node:path';
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 import { parseApiBaseUrl } from './src/config/api';
-import { parseImageGatewayUrl } from './src/config/image-gateway';
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 // Production (CLAUDE.md §13 "Decision B revised"): the browser calls NEXT_PUBLIC_API_BASE_URL directly
 // (cross-origin, CORS allowlist on the API). Parsing it here fails the build on a malformed value.
 const apiOrigin = parseApiBaseUrl(process.env.NEXT_PUBLIC_API_BASE_URL);
-// Fails the build on a malformed passport photo gateway origin (docs/image-post-gateway.md §4.4).
-parseImageGatewayUrl(process.env.NEXT_PUBLIC_IMAGE_GATEWAY_URL);
 // Dev convenience only, when no API base URL is set: /api/* on this origin is rewritten to Go.
 // Resolved when `next dev` / `next build` starts (baked into the routes manifest).
 const apiProxyTarget = process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8080';

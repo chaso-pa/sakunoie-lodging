@@ -90,7 +90,7 @@ type AdminGuest struct {
 	HasJapanAddress  bool       `json:"has_japan_address"`
 	Nationality      *string    `json:"nationality"`
 	PassportLast4    *string    `json:"passport_last4" doc:"Last 4 characters only"`
-	PassportImages   int        `json:"passport_images" doc:"Passport photos stored on the NAS through image-post-gateway (the file is not served by this API)"`
+	PassportImages   int        `json:"passport_images" doc:"Passport photos stored in the host's storage (the file is not served by this API)"`
 	PassportImageAt  *time.Time `json:"passport_image_last_uploaded_at" doc:"When the latest photo was stored"`
 }
 

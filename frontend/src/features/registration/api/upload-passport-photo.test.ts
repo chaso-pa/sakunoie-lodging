@@ -1,27 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const ticket = {
-  ticket: 'signed-ticket',
-  upload_url: 'https://upload.sakunoie.example/v1/uploads',
-  upload_public_id: '00000000-0000-4000-8000-000000000001',
-  expires_at: '2026-12-01T00:10:00Z',
-  max_bytes: 15 * 1024 * 1024
-};
-
-const load = async (gateway: string | undefined) => {
+const load = async () => {
   vi.resetModules();
-  if (gateway !== undefined) vi.stubEnv('NEXT_PUBLIC_IMAGE_GATEWAY_URL', gateway);
   vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', 'https://api.sakunoie.example');
   const client = await import('@/lib/api-client');
-  const calls: { url: string; authorization: unknown; body: unknown }[] = [];
+  const calls: { url: string; authorization: unknown; contentType: unknown; body: unknown; timeout?: number }[] = [];
   client.api.defaults.adapter = async (config) => {
     calls.push({
       url: client.api.getUri(config),
       authorization: config.headers.get('Authorization'),
-      body: config.data
+      contentType: config.headers.get('Content-Type'),
+      body: config.data,
+      timeout: config.timeout
     });
-    const data = config.url?.endsWith('/passport-image-tickets') ? ticket : { guests: [] };
-    return { data, status: 200, statusText: 'OK', headers: {}, config };
+    return { data: { guests: [] }, status: 200, statusText: 'OK', headers: {}, config };
   };
   const mod = await import('@/features/registration/api/upload-passport-photo');
   return { ...mod, calls };
@@ -36,66 +28,27 @@ describe('uploadPassportPhoto', () => {
     vi.resetModules();
   });
 
-  it('sends the ticket (not the edit token) to the gateway and the receipt to the API', async () => {
-    const { uploadPassportPhoto, calls } = await load('https://upload.sakunoie.example');
-    const fetchMock = vi.fn(
-      async (_url: string, _init: RequestInit) =>
-        new Response(JSON.stringify({ receipt: 'signed-receipt', upload_id: ticket.upload_public_id }), { status: 201 })
-    );
-    vi.stubGlobal('fetch', fetchMock);
-
-    await uploadPassportPhoto('guest-1', photo(), 'edit-token');
-
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('https://upload.sakunoie.example/v1/uploads');
-    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer signed-ticket');
-    expect(init.credentials).toBe('omit');
-    expect(init.referrerPolicy).toBe('no-referrer');
-    // The original file name (which may contain a name) is not sent.
-    expect((init.body as FormData).get('file')).toBeInstanceOf(File);
-    expect(((init.body as FormData).get('file') as File).name).toBe('photo');
-
-    expect(calls.map((c) => [c.url, c.authorization])).toEqual([
-      [
-        'https://api.sakunoie.example/api/v1/guest-registrations/manage/guests/guest-1/passport-image-tickets',
-        'Bearer edit-token'
-      ],
-      ['https://api.sakunoie.example/api/v1/guest-registrations/manage/passport-image-receipts', 'Bearer edit-token']
-    ]);
-    expect(JSON.parse(calls[1].body as string)).toEqual({ receipt: 'signed-receipt' });
-  });
-
-  it('refuses an upload_url outside the configured gateway origin', async () => {
-    const { uploadPassportPhoto } = await load('https://other.sakunoie.example');
+  it('sends the photo as the raw body of one API call, with the edit token', async () => {
+    const { uploadPassportPhoto, calls } = await load();
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    await expect(uploadPassportPhoto('guest-1', photo(), 'edit-token')).rejects.toMatchObject({
-      code: 'upload_unavailable'
-    });
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
+    const file = photo();
+    await uploadPassportPhoto('guest-1', file, 'edit-token');
 
-  it('turns a gateway error envelope into an ApiError with its code', async () => {
-    const { uploadPassportPhoto, calls } = await load('https://upload.sakunoie.example');
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        async () =>
-          new Response(JSON.stringify({ code: 'image_invalid', message: 'x', details: [], request_id: 'r1' }), {
-            status: 422
-          })
-      )
-    );
-    await expect(uploadPassportPhoto('guest-1', photo(), 'edit-token')).rejects.toMatchObject({
-      status: 422,
-      code: 'image_invalid',
-      requestId: 'r1'
-    });
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe(
+      'https://api.sakunoie.example/api/v1/guest-registrations/manage/guests/guest-1/passport-images'
+    );
+    expect(calls[0].authorization).toBe('Bearer edit-token');
+    expect(calls[0].contentType).toBe('image/jpeg');
+    // The file itself, not a form: its name (which may contain a name) is never sent.
+    expect(calls[0].body).toBe(file);
+    expect(calls[0].timeout).toBeGreaterThanOrEqual(60_000);
   });
 
   it('checks type and size before uploading', async () => {
-    const { checkPhotoFile, PASSPORT_PHOTO_MAX_BYTES } = await load('https://upload.sakunoie.example');
+    const { checkPhotoFile, PASSPORT_PHOTO_MAX_BYTES } = await load();
     expect(checkPhotoFile(photo())).toBeNull();
     expect(checkPhotoFile(new File(['x'], 'a.heic', { type: 'image/heic' }))).toBe('type');
     expect(

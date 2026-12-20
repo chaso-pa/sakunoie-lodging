@@ -47,6 +47,7 @@ type Config struct {
 	RateLimitCreatePerMin int
 	RateLimitManagePerMin int
 	RateLimitSurveyPerMin int
+	RateLimitUploadPerMin int
 	SurveyMinResponses    int
 }
 
@@ -177,6 +178,7 @@ func Load(getenv func(string) string) (*Config, error) {
 		{"RATE_LIMIT_CREATE_PER_MIN", &c.RateLimitCreatePerMin, 10},
 		{"RATE_LIMIT_MANAGE_PER_MIN", &c.RateLimitManagePerMin, 60},
 		{"RATE_LIMIT_SURVEY_PER_MIN", &c.RateLimitSurveyPerMin, 10},
+		{"RATE_LIMIT_UPLOAD_PER_MIN", &c.RateLimitUploadPerMin, 10},
 		{"SURVEY_MIN_RESPONSES", &c.SurveyMinResponses, 5},
 	} {
 		v, err := positiveInt(getenv(f.name), f.def)

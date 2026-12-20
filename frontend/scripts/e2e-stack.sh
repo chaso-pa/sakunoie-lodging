@@ -9,9 +9,9 @@
 #   bash scripts/e2e-stack.sh status
 #
 # Ports: web 3100, API 8180, Auth Emulator 9099, compose MariaDB 127.0.0.1:${TEST_DB_PORT:-33306}.
-# image-post-gateway is not started: the API and Next are configured with the origin http://127.0.0.1:8190,
-# where nothing listens, and e2e/passport-photo.spec.ts answers it with page.route, signing receipts with
-# the per-run key in $E2E_STATE_DIR/image-gateway.json (mode 600).
+# Passport photos: the API relays them to an internal image-post-gateway. Here a stand-in
+# (e2e/fake-image-gateway.mjs) listens on 127.0.0.1:8190 and signs receipts with the per-run key in
+# $E2E_STATE_DIR/image-gateway.json (mode 600, deleted on stop). The browser never sees that port.
 # It refuses to start when one of them is already bound, never touches :3000/:8080, and never
 # kills a process it did not start (PIDs are kept in $E2E_STATE_DIR/pids).
 #
@@ -36,7 +36,8 @@ API_PORT=8180
 EMU_PORT=9099
 DB_PORT="${TEST_DB_PORT:-33306}"
 EMU_HOST="127.0.0.1:$EMU_PORT"
-IMAGE_GATEWAY_ORIGIN="http://127.0.0.1:8190"
+GATEWAY_PORT=8190
+IMAGE_GATEWAY_ORIGIN="http://127.0.0.1:$GATEWAY_PORT"
 WEB_ORIGIN="http://127.0.0.1:$WEB_PORT"
 API_ORIGIN="http://127.0.0.1:$API_PORT"
 PROJECT_ID=demo-sakunoie
@@ -108,7 +109,7 @@ start_stack() {
   mkdir -p "$STATE"
   chmod 700 "$STATE"
   [[ -s "$PIDS" ]] && die "a stack is already recorded in $PIDS; run '$0 stop' first"
-  for p in "$WEB_PORT" "$API_PORT" "$EMU_PORT"; do
+  for p in "$WEB_PORT" "$API_PORT" "$EMU_PORT" "$GATEWAY_PORT"; do
     port_bound "$p" && die "port $p is already in use by a process this script did not start"
   done
   : >"$PIDS"
@@ -130,14 +131,16 @@ start_stack() {
 
   # 3. API on :8180 with per-run test keys (exported, never on argv) and raised limits.
   (cd "$BACKEND" && go build -o "$STATE/sakunoie-server" ./cmd/server)
-  # Per-run Ed25519 keys for the passport photo upload: the API signs tickets, the spec plays the
-  # gateway and signs receipts. Written to a 600 file in the 700 state dir, never to argv.
+  # Per-run Ed25519 keys for the passport photo relay: the API signs tickets, the stand-in gateway
+  # verifies them and signs receipts. Written to a 600 file in the 700 state dir, never to argv.
   (umask 077 && node -e '
     const { generateKeyPairSync } = require("node:crypto");
     const jwk = () => generateKeyPairSync("ed25519").privateKey.export({ format: "jwk" });
     const t = jwk(), r = jwk();
     process.stdout.write(JSON.stringify({ origin: process.argv[1], ticketKid: "e2e-ticket", ticketPrivate: t.d, ticketPublic: t.x, receiptKid: "e2e-gateway", receiptPrivate: r.d, receiptPublic: r.x }));
   ' "$IMAGE_GATEWAY_ORIGIN" >"$STATE/image-gateway.json")
+  spawn fake-gateway "$STATE/fake-gateway.log" node "$FRONTEND/e2e/fake-image-gateway.mjs" "$STATE/image-gateway.json"
+  wait_http "$IMAGE_GATEWAY_ORIGIN/healthz" "fake image gateway" 30
   (
     cd "$BACKEND"
     # Never read backend/.env (shared dev values) in an E2E run.
@@ -149,7 +152,7 @@ start_stack() {
     export RATE_LIMIT_CREATE_PER_MIN=1000 RATE_LIMIT_MANAGE_PER_MIN=1000 RATE_LIMIT_SURVEY_PER_MIN=1000
     # The browser on :3100 calls :8180 directly. No proxy sets a client-IP header here (default X-Real-IP).
     export CORS_ALLOWED_ORIGINS="$WEB_ORIGIN" CLIENT_IP_HEADER=X-Real-IP BIND_ADDR=127.0.0.1
-    export SURVEY_MIN_RESPONSES=1
+    export SURVEY_MIN_RESPONSES=1 RATE_LIMIT_UPLOAD_PER_MIN=1000
     IMAGE_GATEWAY_TICKET_SIGNING_KEY="$(node -p 'require(process.argv[1]).ticketPrivate' "$STATE/image-gateway.json")"
     IMAGE_GATEWAY_RECEIPT_PUBLIC_KEYS="e2e-gateway:$(node -p 'require(process.argv[1]).receiptPublic' "$STATE/image-gateway.json")"
     export IMAGE_GATEWAY_TICKET_SIGNING_KEY IMAGE_GATEWAY_RECEIPT_PUBLIC_KEYS
@@ -164,7 +167,6 @@ start_stack() {
   unset API_PROXY_TARGET
   export NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST="$EMU_HOST"
   export NEXT_PUBLIC_FIREBASE_PROJECT_ID="$PROJECT_ID"
-  export NEXT_PUBLIC_IMAGE_GATEWAY_URL="$IMAGE_GATEWAY_ORIGIN"
   export NEXT_TELEMETRY_DISABLED=1
   if [[ "${E2E_SKIP_BUILD:-}" != 1 ]]; then
     # Next 16.4 may stop once with a SecurityFatalError (advisory check); retry once.

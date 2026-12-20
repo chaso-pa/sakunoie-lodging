@@ -4,12 +4,9 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
-	"encoding/json"
 	"image"
 	"image/color"
 	"image/jpeg"
-	"mime/multipart"
-	"net/http"
 	"os"
 	"testing"
 	"time"
@@ -20,8 +17,8 @@ import (
 	"github.com/chaso-pa/sakunoie-lodging/backend/internal/utils"
 )
 
-// TestContractImageGateway runs ticket → upload → receipt against a real
-// image-post-gateway (memory storage is enough). Opt-in:
+// TestContractImageGateway relays a photo through a real image-post-gateway
+// (memory storage is enough): ticket → upload → receipt. Opt-in:
 //
 //	IMAGE_GATEWAY_CONTRACT_URL=http://127.0.0.1:18090
 //	IMAGE_GATEWAY_CONTRACT_TICKET_KEY=<private key registered in the gateway's clients.yaml as client "sakunoie">
@@ -60,11 +57,6 @@ func TestContractImageGateway(t *testing.T) {
 	}
 	guest := sum.Guests[0]
 
-	ticket, err := e.manage.IssuePassportImageTicket(ctx, token, guest.PublicID)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	img := image.NewRGBA(image.Rect(0, 0, 640, 480))
 	for y := range 480 {
 		for x := range 640 {
@@ -75,39 +67,17 @@ func TestContractImageGateway(t *testing.T) {
 	if err := jpeg.Encode(&pic, img, nil); err != nil {
 		t.Fatal(err)
 	}
-	var body bytes.Buffer
-	mw := multipart.NewWriter(&body)
-	fw, _ := mw.CreateFormFile("file", "photo.jpg")
-	_, _ = fw.Write(pic.Bytes())
-	_ = mw.Close()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, ticket.UploadURL, &body)
-	req.Header.Set("Content-Type", mw.FormDataContentType())
-	req.Header.Set("Authorization", "Bearer "+ticket.Ticket)
-	resp, err := http.DefaultClient.Do(req)
+	// The API relays the photo: ticket → gateway → receipt, all server-side.
+	sum, err = e.manage.UploadPassportImage(ctx, token, guest.PublicID, pic.Bytes())
 	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	var up struct {
-		UploadID string `json:"upload_id"`
-		Receipt  string `json:"receipt"`
-		Code     string `json:"code"`
-	}
-	_ = json.NewDecoder(resp.Body).Decode(&up)
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("gateway answered %d %s", resp.StatusCode, up.Code)
-	}
-	if up.UploadID != ticket.UploadPublicID {
-		t.Fatalf("upload_id %q, want %q", up.UploadID, ticket.UploadPublicID)
-	}
-
-	sum, err = e.manage.RecordPassportImageReceipt(ctx, token, up.Receipt)
-	if err != nil {
-		t.Fatalf("receipt rejected: %v", err)
+		t.Fatalf("upload through the gateway: %v", err)
 	}
 	if sum.Guests[0].PassportImages != 1 {
 		t.Fatalf("passport_images = %d", sum.Guests[0].PassportImages)
 	}
+	// A non-image is refused by the API before the gateway is called.
+	_, err = e.manage.UploadPassportImage(ctx, token, guest.PublicID, []byte("%PDF-1.7"))
+	expectErr(t, err, services.ErrImageType)
 }
 
 // contractBody is a stay starting today in Tokyo, so the invitation and the

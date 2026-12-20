@@ -125,7 +125,7 @@ func TestIntegrationPassportImageTicketAndReceipt(t *testing.T) {
 		c.MaxBytes != services.PassportImageMaxBytes || c.Exp-c.Iat != int64(services.PassportImageTicketTTL/time.Second) || c.Nbf != c.Iat {
 		t.Fatalf("unexpected ticket claims %+v (want path %q)", c, wantPrefix)
 	}
-	if tk.UploadURL != "https://upload.test.example/v1/uploads" || tk.MaxBytes != services.PassportImageMaxBytes {
+	if tk.MaxBytes != services.PassportImageMaxBytes {
 		t.Fatalf("ticket response %+v", tk)
 	}
 

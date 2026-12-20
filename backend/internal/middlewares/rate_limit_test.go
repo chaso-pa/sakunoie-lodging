@@ -203,13 +203,14 @@ func TestSecurityHeadersNosniff(t *testing.T) {
 
 func TestClassifyRoute(t *testing.T) {
 	cases := map[string]string{
-		"POST /api/v1/guest-registrations":                                 LimitCreate,
-		"GET /api/v1/guest-registrations/manage":                           LimitManage,
-		"PATCH /api/v1/guest-registrations/manage/guests/:guest_public_id": LimitManage,
-		"GET /api/v1/invitations/current":                                  LimitManage,
-		"POST /api/v1/surveys":                                             LimitSurvey,
-		"GET /api/v1/admin/invitations":                                    "",
-		"GET /api/v1/facilities/:code/public":                              "",
+		"POST /api/v1/guest-registrations":                                                LimitCreate,
+		"GET /api/v1/guest-registrations/manage":                                          LimitManage,
+		"PATCH /api/v1/guest-registrations/manage/guests/:guest_public_id":                LimitManage,
+		"GET /api/v1/invitations/current":                                                 LimitManage,
+		"POST /api/v1/surveys":                                                            LimitSurvey,
+		"POST /api/v1/guest-registrations/manage/guests/:guest_public_id/passport-images": LimitUpload,
+		"GET /api/v1/admin/invitations":                                                   "",
+		"GET /api/v1/facilities/:code/public":                                             "",
 	}
 	for in, want := range cases {
 		m, p, _ := strings.Cut(in, " ")

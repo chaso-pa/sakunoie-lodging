@@ -95,6 +95,7 @@ func NewEngine(cfg *config.Config, db *gorm.DB, deps Deps, logger *slog.Logger) 
 		middlewares.LimitCreate: cfg.RateLimitCreatePerMin,
 		middlewares.LimitManage: cfg.RateLimitManagePerMin,
 		middlewares.LimitSurvey: cfg.RateLimitSurveyPerMin,
+		middlewares.LimitUpload: cfg.RateLimitUploadPerMin,
 	}, logger)
 	r.Use(middlewares.SecurityHeaders(), middlewares.RequestID(), middlewares.Recovery(logger), middlewares.RequestLogger(logger),
 		middlewares.CORS(cfg.CORSOrigins), limiter.Middleware())

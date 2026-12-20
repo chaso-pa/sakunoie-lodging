@@ -3,7 +3,6 @@
 import { Badge, Card, Stack, Text, Title } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { imageGatewayOrigin } from '@/config/image-gateway';
 import { useCompletionSummary } from '@/features/registration/api/get-manage-summary';
 import { passportPhotoUploadAvailable } from '@/features/registration/api/upload-passport-photo';
 import { PassportPhotoUpload } from '@/features/registration/components/PassportPhotoUpload';
@@ -23,7 +22,7 @@ export function CompletionPhotos({
   const t = useTranslations();
   const queryClient = useQueryClient();
   const queryKey = ['registration', 'completion-summary', registrationPublicId] as const;
-  const summary = useCompletionSummary(registrationPublicId, editToken, Boolean(imageGatewayOrigin));
+  const summary = useCompletionSummary(registrationPublicId, editToken, true);
 
   if (!summary.data || !passportPhotoUploadAvailable(summary.data)) return null;
   const guests = summary.data.guests.filter((g) => g.can_upload_passport_image);

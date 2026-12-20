@@ -48,16 +48,8 @@ func (h *GuestManageHandlers) PatchManageGuest(ctx context.Context, in *models.P
 	return manageOutput(s), nil
 }
 
-func (h *GuestManageHandlers) CreatePassportImageTicket(ctx context.Context, in *models.PassportImageTicketInput) (*models.PassportImageTicketOutput, error) {
-	t, err := h.Manage.IssuePassportImageTicket(ctx, middlewares.EditTokenFrom(ctx), in.GuestPublicID)
-	if err != nil {
-		return nil, toHTTPError(ctx, err)
-	}
-	return &models.PassportImageTicketOutput{CacheControl: "no-store", Body: *t}, nil
-}
-
-func (h *GuestManageHandlers) RecordPassportImageReceipt(ctx context.Context, in *models.PassportImageReceiptInput) (*models.ManageOutput, error) {
-	s, err := h.Manage.RecordPassportImageReceipt(ctx, middlewares.EditTokenFrom(ctx), in.Body.Receipt)
+func (h *GuestManageHandlers) UploadPassportImage(ctx context.Context, in *models.PassportImageUploadInput) (*models.ManageOutput, error) {
+	s, err := h.Manage.UploadPassportImage(ctx, middlewares.EditTokenFrom(ctx), in.GuestPublicID, in.RawBody)
 	if err != nil {
 		return nil, toHTTPError(ctx, err)
 	}

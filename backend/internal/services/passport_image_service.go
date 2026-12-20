@@ -1,10 +1,17 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
+	"encoding/json"
 	"errors"
+	"io"
+	"log/slog"
+	"mime/multipart"
+	"net/http"
 	"regexp"
+	"strconv"
 	"time"
 
 	"github.com/chaso-pa/sakunoie-lodging/backend/internal/entities"
@@ -15,10 +22,11 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// Passport photo upload through image-post-gateway
-// (docs/image-post-gateway.md §2, §4). The browser gets a short-lived ticket
-// signed here, posts the image to the gateway, and hands the gateway's
-// signed receipt back. The gateway never calls this API and vice versa.
+// Passport photo upload (docs/image-post-gateway.md, CLAUDE.md §13). The
+// browser sends the photo to this API only; the API relays it to the internal
+// image-post-gateway with a short-lived ticket it signs, verifies the
+// gateway's signed receipt and records the upload. Nothing the browser sees
+// (responses, error codes, the OpenAPI text) names or points at the gateway.
 
 const (
 	// PassportImageTicketTTL is the ticket lifetime (the gateway allows up to 15 min).
@@ -36,18 +44,36 @@ const (
 
 var (
 	ErrUploadLimitReached = errors.New("upload_limit_reached")
-	ErrReceiptInvalid     = errors.New("receipt_invalid")
-	ErrReceiptConflict    = errors.New("receipt_conflict")
+	// Errors of the photo itself, reported to the guest.
+	ErrImageTooLarge   = errors.New("image_too_large")
+	ErrImageType       = errors.New("image_unsupported_type")
+	ErrImageInvalid    = errors.New("image_invalid")
+	ErrImageStorage    = errors.New("image_storage_unavailable")
+	ErrReceiptInvalid  = errors.New("receipt_invalid")
+	ErrReceiptConflict = errors.New("receipt_conflict")
 )
 
 // ImageGateway holds what this API needs to talk to image-post-gateway.
 type ImageGateway struct {
-	UploadURL   string // <origin>/v1/uploads
+	UploadURL   string // <internal origin>/v1/uploads
 	ClientID    string
 	Audience    string
 	TicketKey   ed25519.PrivateKey
 	TicketKeyID string
 	ReceiptKeys map[string]ed25519.PublicKey
+	// HTTP is the client for the gateway (nil: a client with GatewayTimeout).
+	HTTP *http.Client
+}
+
+// GatewayTimeout bounds one relay to the gateway (decode + re-encode + SMB write).
+const GatewayTimeout = 60 * time.Second
+
+// PassportImageTicket is a signed upload ticket (internal: it never leaves the API).
+type PassportImageTicket struct {
+	Ticket         string
+	UploadPublicID string
+	ExpiresAt      time.Time
+	MaxBytes       int64
 }
 
 // WithImageGateway enables passport photo upload (nil keeps it off).
@@ -86,11 +112,11 @@ var sha256Hex = regexp.MustCompile(`^[0-9a-f]{64}$`)
 // token's registration. Only guests with has_japan_address=false are
 // eligible (403 field_not_editable otherwise). The registration row is
 // locked by Resolve, so sequence numbers never collide.
-func (s *GuestManageService) IssuePassportImageTicket(ctx context.Context, token, guestPublicID string) (*models.PassportImageTicket, error) {
+func (s *GuestManageService) IssuePassportImageTicket(ctx context.Context, token, guestPublicID string) (*PassportImageTicket, error) {
 	if s.gateway == nil {
 		return nil, ErrNotFound
 	}
-	var out *models.PassportImageTicket
+	var out *PassportImageTicket
 	err := s.manageTx(ctx, func(tx *gorm.DB) error {
 		tok, reg, err := s.tokens.Resolve(tx, token)
 		if err != nil {
@@ -174,9 +200,8 @@ func (s *GuestManageService) IssuePassportImageTicket(ctx context.Context, token
 			map[string]string{"guest_public_id": g.PublicID, "upload_public_id": jti}); err != nil {
 			return err
 		}
-		out = &models.PassportImageTicket{
+		out = &PassportImageTicket{
 			Ticket:         ticket,
-			UploadURL:      s.gateway.UploadURL,
 			UploadPublicID: jti,
 			ExpiresAt:      row.TicketExpiresAt,
 			MaxBytes:       PassportImageMaxBytes,
@@ -247,6 +272,130 @@ func (s *GuestManageService) RecordPassportImageReceipt(ctx context.Context, tok
 		return err
 	})
 	return out, err
+}
+
+// UploadPassportImage stores one photo for a guest of the token's
+// registration: ticket (tx 1) → relay to the gateway (no transaction or lock
+// held) → receipt (tx 2). A photo the gateway refuses releases its ticket, so
+// it does not count as pending. Gateway details are logged by status and code
+// only and reported to the guest as one of the image_* errors.
+func (s *GuestManageService) UploadPassportImage(ctx context.Context, token, guestPublicID string, data []byte) (*models.ManageSummary, error) {
+	if s.gateway == nil {
+		return nil, ErrNotFound
+	}
+	switch {
+	case int64(len(data)) > PassportImageMaxBytes:
+		return nil, newDomainError(ErrImageTooLarge, FieldError{"body", "the photo must be 15 MB or smaller"})
+	case !isSupportedImage(data):
+		return nil, newDomainError(ErrImageType, FieldError{"body", "the photo must be JPEG, PNG or WebP"})
+	}
+	ticket, err := s.IssuePassportImageTicket(ctx, token, guestPublicID)
+	if err != nil {
+		return nil, err
+	}
+	receipt, err := s.gateway.upload(ctx, ticket.Ticket, data)
+	if err != nil {
+		s.releaseTicket(ticket.UploadPublicID)
+		return nil, err
+	}
+	sum, err := s.RecordPassportImageReceipt(ctx, token, receipt)
+	if errors.Is(err, ErrReceiptInvalid) || errors.Is(err, ErrReceiptConflict) {
+		// The gateway answered with a receipt we cannot accept: a server-side fault.
+		slog.ErrorContext(ctx, "image storage receipt rejected", "request_id", utils.RequestID(ctx), "error_kind", ErrorKind(err))
+		return nil, newDomainError(ErrImageStorage)
+	}
+	return sum, err
+}
+
+// isSupportedImage checks the magic bytes of JPEG, PNG and WebP (the
+// Content-Type header is not trusted; the gateway checks again).
+func isSupportedImage(b []byte) bool {
+	switch {
+	case len(b) >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF:
+		return true
+	case len(b) >= 8 && bytes.Equal(b[:8], []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'}):
+		return true
+	case len(b) >= 12 && string(b[:4]) == "RIFF" && string(b[8:12]) == "WEBP":
+		return true
+	}
+	return false
+}
+
+// releaseTicket expires an unfinished ticket the gateway did not use, so it
+// no longer counts against the pending limit. Best effort.
+func (s *GuestManageService) releaseTicket(jti string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = s.db.WithContext(ctx).Model(&entities.PassportImageUpload{}).
+		Where("public_id = ? AND completed_at IS NULL", jti).
+		Updates(map[string]any{"ticket_expires_at": s.clock.Now(), "updated_at": s.clock.Now()}).Error
+}
+
+type gatewayAnswer struct {
+	Receipt string `json:"receipt"`
+	Code    string `json:"code"`
+}
+
+// upload posts the photo to the gateway and returns its receipt.
+func (g *ImageGateway) upload(ctx context.Context, ticket string, data []byte) (string, error) {
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	part, err := mw.CreateFormFile("file", "photo")
+	if err != nil {
+		return "", err
+	}
+	if _, err := part.Write(data); err != nil {
+		return "", err
+	}
+	if err := mw.Close(); err != nil {
+		return "", err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, g.UploadURL, &body)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("Authorization", "Bearer "+ticket)
+	client := g.HTTP
+	if client == nil {
+		client = &http.Client{Timeout: GatewayTimeout}
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		slog.WarnContext(ctx, "image storage unreachable", "request_id", utils.RequestID(ctx), "error_kind", "network")
+		return "", newDomainError(ErrImageStorage)
+	}
+	defer resp.Body.Close()
+	var ans gatewayAnswer
+	_ = json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&ans)
+	if resp.StatusCode == http.StatusCreated && ans.Receipt != "" {
+		return ans.Receipt, nil
+	}
+	switch {
+	case resp.StatusCode == http.StatusRequestEntityTooLarge:
+		return "", newDomainError(ErrImageTooLarge, FieldError{"body", "the photo must be 15 MB or smaller"})
+	case resp.StatusCode == http.StatusUnsupportedMediaType:
+		return "", newDomainError(ErrImageType, FieldError{"body", "the photo must be JPEG, PNG or WebP"})
+	case resp.StatusCode == http.StatusUnprocessableEntity && ans.Code == "image_invalid":
+		return "", newDomainError(ErrImageInvalid, FieldError{"body", "the photo could not be read"})
+	}
+	// Ticket refusals, storage failures, throttling: a server-side problem.
+	slog.WarnContext(ctx, "image storage refused upload", "request_id", utils.RequestID(ctx),
+		"error_kind", "gateway_"+strconv.Itoa(resp.StatusCode), "gateway_code", safeCode(ans.Code))
+	return "", newDomainError(ErrImageStorage)
+}
+
+var codePattern = regexp.MustCompile(`^[a-z_]{1,40}$`)
+
+// safeCode keeps a gateway error code only if it looks like one (no free text in logs).
+func safeCode(c string) string {
+	if codePattern.MatchString(c) {
+		return c
+	}
+	return "other"
 }
 
 // passportImageStat is the stored photos of one guest.

@@ -66,12 +66,3 @@ export type ManageSummary = {
   passport_image_upload_enabled: boolean;
   guests: ManageGuest[];
 };
-
-/** `POST /guest-registrations/manage/guests/{id}/passport-image-tickets`. */
-export type PassportImageTicket = {
-  ticket: string;
-  upload_url: string;
-  upload_public_id: string;
-  expires_at: string;
-  max_bytes: number;
-};
